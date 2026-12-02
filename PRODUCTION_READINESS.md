@@ -6,7 +6,7 @@ removed; see `README.md` for setup and architecture, and `ISSUES.md` for the det
 ## Verified
 
 - Prisma schema validates and the client generates.
-- `npm run type-check`, `npm run lint`, `npm run build`, and `npm test` (138 tests) pass.
+- `npm run type-check`, `npm run lint`, `npm run build`, and `npm test` (299 tests) pass.
 - Browser verification: login → dashboard → requests/matches/inventory/quotas/approvals/
   distribution → logout, with no browser errors.
 - Database-backed, revocable sessions; fresh permissions per request; no fallback JWT secret.
@@ -14,6 +14,15 @@ removed; see `README.md` for setup and architecture, and `ISSUES.md` for the det
 - Match create/edit/delete (delete blocked when operational records exist).
 - Venue capacity editing and inventory quantity adjustment with audit events.
 - Live admin users/roles/settings, audit log, and reports with CSV/Excel/print output.
+- MFA (TOTP): enrollment, verification, recovery codes, enable/disable, login-time challenge,
+  and rate-limited MFA attempts (Redis-backed with local fallback).
+- Rate limiting: shared Redis-backed limiter when `REDIS_URL` is configured, process-local
+  fallback otherwise; applied to login, MFA, and password changes.
+- Notifications: SMTP client (STARTTLS/AUTH LOGIN), notification service with email/SMS/webhook
+  channels and mock fallback when providers are unconfigured.
+- Observability: pino structured JSON logging with request metrics and security-event logging.
+- Backups: `pg_dump`/`pg_restore` backup and restore utility.
+- Health endpoint: `GET /api/health` returns `{ status: 'ok' }`.
 
 ## Remaining before a public launch
 
@@ -25,12 +34,12 @@ removed; see `README.md` for setup and architecture, and `ISSUES.md` for the det
    Production deploys with `prisma migrate deploy` — never `db push`.
 2. **Secrets and TLS** — provide production `DATABASE_URL`, `JWT_SECRET`, `POSTGRES_PASSWORD`,
    `ADMIN_INITIAL_PASSWORD`, and HTTPS termination. No fallback secrets are permitted.
-3. **MFA** — enrollment/verification not implemented; MFA-enabled accounts are refused at login.
-4. **Integrations** — SMTP, SMS, WhatsApp, MinIO/S3 are not connected; Compose services are
-   opt-in profiles only and the UI states these are unavailable.
-5. **Rate limiting** — login limiter is process-local; use a shared limiter for replicas.
-6. **Operations** — backups, monitoring, and log aggregation are not configured.
-7. **Security review** — no formal OWASP audit or load test has been performed.
+3. **Integrations** — SMTP, SMS, WhatsApp, MinIO/S3 are not connected to live providers; Compose
+   services are opt-in profiles only and the UI states these are unavailable. SMTP client code is
+   present and ready for configuration.
+4. **Operations** — backups, monitoring, and log aggregation are not wired to a scheduler or
+   external collector; the code exists but is not automated.
+5. **Security review** — no formal OWASP audit or load test has been performed.
 
 ## Dependency audit
 
@@ -42,5 +51,5 @@ removed; see `README.md` for setup and architecture, and `ISSUES.md` for the det
 ## Time to launch
 
 Once the migration SQL has been human-reviewed and secrets and TLS are in place, the core
-application can be deployed to a single container host. MFA, provider integrations, and
-observability are separate workstreams.
+application can be deployed to a single container host. Provider integrations and observability
+automation are separate workstreams.

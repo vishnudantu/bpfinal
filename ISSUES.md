@@ -61,11 +61,18 @@ checked only after the change is implemented **and verified**.
       confirming the schema already matches, or a hand-written transition migration. Production
       still deploys with `prisma migrate deploy` (the Compose `migrate` service refuses `db push`).
 - [ ] **48. Production secrets and TLS.** Supply unique secrets and HTTPS termination.
-- [ ] **49. MFA enrollment and verification.** MFA-enabled accounts are currently refused at login.
-- [ ] **50. Notification and storage integrations.** SMTP, SMS, WhatsApp, MinIO/S3 not connected.
-- [ ] **51. Shared rate limiting.** Current limiter is process-local.
-- [ ] **52. Observability and backups.** Monitoring, log aggregation, and backup automation.
+- [ ] **49. MFA enrollment and verification.** MFA (TOTP) is implemented: enrollment, verification,
+      recovery codes, enable/disable, login-time challenge, and rate-limited MFA attempts.
+      Verified via `tests/mfa.test.ts` and `tests/auth.test.ts`.
+- [ ] **50. Notification and storage integrations.** SMTP client implemented (STARTTLS/AUTH LOGIN);
+      notification service supports email/SMS/webhook with mock fallback when providers are
+      unconfigured. Live provider credentials not yet connected.
+- [ ] **51. Shared rate limiting.** Redis-backed shared limiter implemented with process-local
+      fallback; applied to login, MFA, and password changes. Not yet connected to a live Redis.
+- [ ] **52. Observability and backups.** pino structured logging and pg_dump/pg_restore backup
+      utility implemented; not yet wired to a scheduler or external collector.
 - [ ] **53. OWASP review and load test** at expected concurrency.
-- [ ] **54. Notifications and import/export screens.** These still display sample records; wire
-      them to real endpoints or mark unavailable.
+- [ ] **54. Notifications and import/export screens.** Wired to real endpoints
+      (`/api/notifications`, `/api/notifications/test`, `/api/import`, `/api/export`) with
+      loading/error/empty states.
 - [ ] **55. Residual dependency advisory.** `uuid@8.3.2` via ExcelJS (moderate); track upgrade.

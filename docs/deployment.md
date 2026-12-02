@@ -46,6 +46,10 @@ npm run dev
 | `SMTP_HOST` | `localhost:1025` (MailHog) | `smtp.sendgrid.net` | `smtp.sendgrid.net` | ✓ |
 | `SMTP_USER` | — | SendGrid API key | SendGrid API key | ✓ |
 | `SMTP_PASS` | — | SendGrid API key | SendGrid API key | ✓ |
+| `SMTP_FROM` | — | `noreply@cr-sports.com` | `noreply@cr-sports.com` | ✓ |
+| `SMTP_PORT` | `1025` | `587` | `587` | Optional |
+| `SMTP_SECURE` | `false` | `false` | `false` | Optional |
+| `REDIS_URL` | — | `redis://...` | `redis://...` | Optional |
 | `SENTRY_DSN` | — | Sentry DSN | Sentry DSN | Optional |
 | `FEATURE_FLAGS` | `all` | `ticketops,cms,accessops` | Per-tenant config | Optional |
 
@@ -94,9 +98,7 @@ npx prisma migrate deploy
 
 | Endpoint | Expected Response | SLA |
 |----------|-------------------|-----|
-| `GET /api/health` | `{ "status": "ok", "db": "connected" }` | < 200ms |
-| `GET /api/health/ready` | `{ "ready": true }` | < 500ms |
-| `GET /api/health/live` | `{ "alive": true }` | < 100ms |
+| `GET /api/health` | `{ "status": "ok" }` | < 200ms |
 
 ## Monitoring & Alerting
 
@@ -126,7 +128,7 @@ npx prisma migrate deploy
 
 ## Production Readiness Status
 
-**Last Updated:** 2026-12-01
+**Last Updated:** 2026-12-03
 
 | Category | Status | Action Required |
 |----------|--------|-----------------|
