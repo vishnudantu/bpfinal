@@ -24,7 +24,7 @@ export function csvCell(value: ExportCell): string {
 
 export function datasetToCsv(dataset: Dataset): string {
   const summary = dataset.summary ? [['Metric', 'Value'], ...Object.entries(dataset.summary), []] : []
-  return `﻿${[...summary, dataset.headers, ...dataset.rows].map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`
+  return `${String.fromCharCode(0xFEFF)}${[...summary, dataset.headers, ...dataset.rows].map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`
 }
 
 export async function datasetToXlsx(dataset: Dataset): Promise<Buffer> {

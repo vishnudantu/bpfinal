@@ -1,6 +1,6 @@
 import { inventoryPurposeTotals } from './inventory-purpose'
 
-﻿export const purposeAllocations = {
+export const purposeAllocations = {
   where: { releasedAt: null, status: { in: ['RESERVED', 'CONFIRMED', 'ISSUED'] } },
   select: {
     quantity: true,

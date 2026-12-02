@@ -19,7 +19,7 @@ function run(command, timeoutMs = 120000) {
       if (settled) return
       settled = true
       conn.end()
-      error ? reject(error) : resolve(result)
+      if (error) { reject(error) } else { resolve(result) }
     }
     const timer = setTimeout(() => finish(new Error('SSH command timed out')), timeoutMs)
     conn.on('ready', () => {

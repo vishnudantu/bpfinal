@@ -73,7 +73,7 @@ export const GET = withApiHandler(async (request: NextRequest, session) => {
   }
   const template = templates[type.data]
   const rows = [template.headers, template.sample]
-  const body = `﻿${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`
+  const body = `${String.fromCharCode(0xFEFF)}${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`
   return new NextResponse(body, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',

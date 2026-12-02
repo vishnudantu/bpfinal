@@ -64,11 +64,22 @@ export async function verifySessionToken(token: string): Promise<SessionTokenCla
   }
 }
 
+function hasControlCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    // Reject C0 controls (0x00-0x1F) and DEL (0x7F) without a control-char regex literal.
+    if (code <= 0x1f || code === 0x7f) {
+      return true
+    }
+  }
+  return false
+}
+
 export function safeCallbackPath(value: string | null | undefined): string {
   if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) {
     return DEFAULT_CALLBACK_PATH
   }
-  if (/[\u0000-\u001f\u007f]/.test(value) || value === '/login' || value.startsWith('/login?')) {
+  if (hasControlCharacter(value) || value === '/login' || value.startsWith('/login?')) {
     return DEFAULT_CALLBACK_PATH
   }
   return value

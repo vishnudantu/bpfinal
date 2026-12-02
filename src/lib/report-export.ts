@@ -32,7 +32,7 @@ export function reportToCsv(data: ReportExportData): string {
     ['Category', 'Requested', 'Approved', 'Allocated', 'Issued', 'Available'],
     ...data.categories.map((category) => [category.name, category.requested, category.approved, category.allocated, category.issued, category.available]),
   ]
-  return `﻿${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`
+  return `${String.fromCharCode(0xFEFF)}${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`
 }
 
 export function downloadReport(data: ReportExportData, format: 'csv' | 'xlsx'): void {

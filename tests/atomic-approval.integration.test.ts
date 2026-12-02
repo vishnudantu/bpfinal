@@ -63,7 +63,7 @@ async function decide(record: Awaited<ReturnType<Awaited<ReturnType<typeof fixtu
   }))
 }
 
-;(enabled ? describe : describe.skip)('approval lifecycle with isolated PostgreSQL', () => {
+(enabled ? describe : describe.skip)('approval lifecycle with isolated PostgreSQL', () => {
   afterAll(() => prisma.$disconnect())
 
   it('partially approves, consumes quota once, and issues from fully committed stock', async () => {
