@@ -4,48 +4,52 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --background: 210 20% 98%;
+    --foreground: 222.2 47% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 222.2 47% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 142 71% 29%;
+    --popover-foreground: 222.2 47% 11%;
+    --primary: 152 69% 24%;
     --primary-foreground: 0 0% 98%;
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
     --muted: 210 40% 96.1%;
     --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 142 71% 29%;
+    --accent: 152 69% 24%;
     --accent-foreground: 0 0% 98%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 142 71% 29%;
+    --ring: 152 69% 24%;
     --radius: 0.5rem;
+    --surface-subtle: 210 30% 96%;
+    --surface-elevated: 0 0% 100%;
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
+    --background: 222.2 47% 7%;
     --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
+    --card: 222.2 47% 9.5%;
     --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
+    --popover: 222.2 47% 9.5%;
     --popover-foreground: 210 40% 98%;
-    --primary: 142 71% 39%;
+    --primary: 152 60% 36%;
     --primary-foreground: 222.2 47.4% 11.2%;
     --secondary: 217.2 32.6% 17.5%;
     --secondary-foreground: 210 40% 98%;
     --muted: 217.2 32.6% 17.5%;
     --muted-foreground: 215 20.2% 65.1%;
-    --accent: 142 71% 39%;
+    --accent: 152 60% 36%;
     --accent-foreground: 210 40% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 210 40% 98%;
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 32.6% 17.5%;
-    --ring: 142 71% 39%;
+    --ring: 152 60% 36%;
+    --surface-subtle: 222.2 40% 12%;
+    --surface-elevated: 222.2 45% 11%;
   }
 }
 
@@ -66,6 +70,12 @@
   }
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
+  }
+  .surface-subtle {
+    background-color: hsl(var(--surface-subtle));
+  }
+  .surface-elevated {
+    background-color: hsl(var(--surface-elevated));
   }
 }
 
@@ -112,15 +122,15 @@
 
 /* Data table styles */
 .data-table {
-  @apply w-full caption-bottom text-sm;
+  @apply w-full caption-bottom text-sm text-foreground;
 }
 
 .data-table th {
-  @apply h-10 px-3 text-left align-middle font-medium text-muted-foreground;
+  @apply h-10 px-3 text-left align-middle font-medium text-muted-foreground border-b border-border;
 }
 
 .data-table td {
-  @apply p-3 align-middle;
+  @apply p-3 align-middle border-b border-border/50;
 }
 
 /* Form styles */
@@ -129,41 +139,42 @@
 }
 
 .form-label {
-  @apply text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70;
+  @apply text-sm font-medium leading-none text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70;
 }
 
 .form-input {
-  @apply flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  @apply flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-colors;
 }
 
 /* Status badge styles */
 .status-badge {
-  @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium;
+  @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border border-transparent;
 }
 
-.status-draft { @apply bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300; }
-.status-submitted { @apply bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400; }
-.status-under-review { @apply bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400; }
-.status-approved { @apply bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400; }
-.status-partially-approved { @apply bg-lime-100 text-lime-700 dark:bg-lime-900/30 dark:text-lime-400; }
-.status-rejected { @apply bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400; }
-.status-waitlisted { @apply bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400; }
-.status-cancelled { @apply bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-500; }
-.status-closed { @apply bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-400; }
-.status-pending { @apply bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300; }
-.status-partial-allocated { @apply bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400; }
-.status-fully-allocated { @apply bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400; }
-.status-partial-issued { @apply bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400; }
-.status-fully-issued { @apply bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400; }
-.status-partial-delivered { @apply bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400; }
-.status-fully-delivered { @apply bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400; }
+.status-draft { @apply bg-muted text-muted-foreground dark:bg-muted/50 dark:text-muted-foreground; }
+.status-submitted { @apply bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200/50 dark:border-blue-800/30; }
+.status-under-review { @apply bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border-amber-200/50 dark:border-amber-800/30; }
+.status-approved { @apply bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200/50 dark:border-emerald-800/30; }
+.status-partially-approved { @apply bg-lime-50 text-lime-700 dark:bg-lime-950/40 dark:text-lime-300 border-lime-200/50 dark:border-lime-800/30; }
+.status-rejected { @apply bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200/50 dark:border-rose-800/30; }
+.status-waitlisted { @apply bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300 border-orange-200/50 dark:border-orange-800/30; }
+.status-cancelled { @apply bg-muted text-muted-foreground dark:bg-muted/50 dark:text-muted-foreground; }
+.status-closed { @apply bg-slate-100 text-slate-700 dark:bg-slate-900/40 dark:text-slate-300 border-slate-200/50 dark:border-slate-800/30; }
+.status-pending { @apply bg-muted text-muted-foreground dark:bg-muted/50 dark:text-muted-foreground; }
+.status-partial-allocated { @apply bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200/50 dark:border-blue-800/30; }
+.status-fully-allocated { @apply bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200/50 dark:border-emerald-800/30; }
+.status-partial-issued { @apply bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border-purple-200/50 dark:border-purple-800/30; }
+.status-fully-issued { @apply bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border-indigo-200/50 dark:border-indigo-800/30; }
+.status-partial-delivered { @apply bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300 border-teal-200/50 dark:border-teal-800/30; }
+.status-fully-delivered { @apply bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200/50 dark:border-emerald-800/30; }
 
 /* Priority badge styles */
-.priority-low { @apply bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300; }
-.priority-normal { @apply bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400; }
-.priority-high { @apply bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400; }
-.priority-urgent { @apply bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400; }
-.priority-protocol { @apply bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400; }
+.priority-low { @apply bg-muted text-muted-foreground dark:bg-muted/50 dark:text-muted-foreground; }
+.priority-normal { @apply bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200/50 dark:border-blue-800/30; }
+.priority-high { @apply bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300 border-orange-200/50 dark:border-orange-800/30; }
+.priority-urgent { @apply bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200/50 dark:border-rose-800/30; }
+.priority-protocol { @apply bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border-purple-200/50 dark:border-purple-800/30; }
+
 /* Flashing emphasis for requested ticket categories in the approval queue */
 @keyframes category-flash {
   0%, 100% { opacity: 1; }

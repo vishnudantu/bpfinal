@@ -2,7 +2,8 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { Bell, User, Menu, Moon, Sun, ChevronDown } from "lucide-react"
+import { usePathname } from "next/navigation"
+import { Bell, User, Menu, Moon, Sun, ChevronDown, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -17,38 +18,106 @@ import { useSession } from "@/hooks/use-session"
 import { LogoutButton } from "./logout-button"
 import { GlobalSearch } from "./global-search"
 
+const routeTitles: Record<string, string> = {
+  "/dashboard": "Dashboard",
+  "/matches": "Matches",
+  "/admin/venues": "Venues",
+  "/requests": "Requests",
+  "/requests/new": "New Request",
+  "/approvals": "Approvals",
+  "/admin/workflows": "Approval Workflows",
+  "/allocations": "Allocations",
+  "/distribution": "Distribution",
+  "/gate-scan": "Gate Scan",
+  "/inventory": "Inventory",
+  "/quotas": "Quotas",
+  "/admin/quota-templates": "Quota Templates",
+  "/requesters": "Requesters",
+  "/reports": "Reports",
+  "/revenue": "Revenue",
+  "/reconciliation": "Reconciliation",
+  "/audit": "Audit Logs",
+  "/notifications": "Notifications",
+  "/admin/users": "User Administration",
+  "/admin/roles": "Roles & Permissions",
+  "/admin/integrations": "Integrations",
+  "/admin/settings": "System Settings",
+  "/admin/import-export": "Import / Export",
+  "/profile": "Profile",
+}
+
 export function Header({ onMenuClick }: { onMenuClick: () => void }) {
   const { theme, setTheme } = useTheme()
   const { user } = useSession()
+  const pathname = usePathname()
+
+  // Generate clean breadcrumbs from pathname
+  const segments = pathname.split("/").filter(Boolean)
+  const breadcrumbs = React.useMemo(() => {
+    const list: { label: string; href: string }[] = [{ label: "Dashboard", href: "/dashboard" }]
+    if (pathname === "/dashboard") return list
+
+    let currentPath = ""
+    for (const segment of segments) {
+      currentPath += `/${segment}`
+      // Skip duplicate dashboard
+      if (currentPath === "/dashboard") continue
+      const title = routeTitles[currentPath] || segment.charAt(0).toUpperCase() + segment.slice(1).replace(/-/g, " ")
+      list.push({ label: title, href: currentPath })
+    }
+    return list
+  }, [pathname, segments])
 
   return (
     <header className="sticky top-0 z-30 h-16 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="flex h-full items-center justify-between px-4 gap-4">
-        {/* Mobile Menu Button */}
-        <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu" onClick={onMenuClick}>
-          <Menu className="h-5 w-5" />
-        </Button>
+        {/* Mobile Menu Button & Breadcrumbs / Context */}
+        <div className="flex items-center gap-3 min-w-0">
+          <Button variant="ghost" size="icon" className="lg:hidden shrink-0" aria-label="Open menu" onClick={onMenuClick}>
+            <Menu className="h-5 w-5" />
+          </Button>
 
-        <div className="min-w-0 flex-1"><GlobalSearch /></div>
+          <nav className="hidden md:flex items-center gap-1.5 text-sm font-medium min-w-0" aria-label="Breadcrumb">
+            {breadcrumbs.map((crumb, index) => {
+              const isLast = index === breadcrumbs.length - 1
+              return (
+                <React.Fragment key={crumb.href}>
+                  {index > 0 && <ChevronRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" aria-hidden="true" />}
+                  {isLast ? (
+                    <span className="truncate font-semibold text-foreground" aria-current="page">{crumb.label}</span>
+                  ) : (
+                    <Link href={crumb.href} className="truncate text-muted-foreground hover:text-foreground transition-colors">
+                      {crumb.label}
+                    </Link>
+                  )}
+                </React.Fragment>
+              )
+            })}
+          </nav>
+        </div>
+
+        {/* Search */}
+        <div className="flex-1 max-w-sm ml-auto"><GlobalSearch /></div>
 
         {/* Right Side Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
           {/* Theme Toggle */}
           <Button
             variant="ghost"
             size="icon"
             onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
             aria-label="Toggle theme"
+            className="h-9 w-9"
           >
-            <Sun className="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-            <Moon className="absolute h-5 w-5 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+            <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+            <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
           </Button>
 
           {/* Notifications */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Notifications">
-                <Bell className="h-5 w-5" />
+              <Button variant="ghost" size="icon" aria-label="Notifications" className="h-9 w-9">
+                <Bell className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-80">
@@ -70,12 +139,12 @@ export function Header({ onMenuClick }: { onMenuClick: () => void }) {
           {/* User Menu */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="flex items-center gap-2 pr-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10">
-                  <User className="h-4 w-4 text-primary" />
+              <Button variant="ghost" className="flex items-center gap-2 px-2 h-9">
+                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10">
+                  <User className="h-3.5 w-3.5 text-primary" />
                 </div>
                 <span className="hidden sm:block text-sm font-medium">{user?.fullName?.split(" ")[0]}</span>
-                <ChevronDown className="h-4 w-4 hidden sm:block" />
+                <ChevronDown className="h-3.5 w-3.5 hidden sm:block text-muted-foreground" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
@@ -86,7 +155,7 @@ export function Header({ onMenuClick }: { onMenuClick: () => void }) {
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel>{user?.roles?.join(", ") || "No active role"}</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{user?.roles?.join(", ") || "No active role"}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
                 <Link href="/profile" className="cursor-pointer">
