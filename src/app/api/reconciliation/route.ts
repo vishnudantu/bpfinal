@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { hasPermission } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
 import { z } from 'zod'
 
 export const GET = withApiHandler(async (request: NextRequest, session) => {

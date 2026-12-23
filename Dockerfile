@@ -25,6 +25,12 @@ ENV NODE_ENV=production
 # This also permits Prisma to manage its engine files if necessary.
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node prisma ./prisma
+# The seed (prisma/seed.ts) writes every row through the application's own tenant enforcement,
+# so it needs the modules that enforcement lives in, and the compiler settings that resolve them.
+# Exactly that closure is copied: the seed must run as the application would write, and nothing
+# else of the application belongs in this image.
+COPY --chown=node:node tsconfig.json ./tsconfig.json
+COPY --chown=node:node src/lib/api-core.ts src/lib/tenant-context.ts src/lib/tenant-models.ts src/lib/tenant-prisma.ts src/lib/tenant-rls-context.ts src/lib/tenant-transactions.ts ./src/lib/
 USER node
 ENTRYPOINT ["node", "node_modules/prisma/build/index.js"]
 CMD ["migrate", "deploy", "--schema", "prisma/schema.prisma"]

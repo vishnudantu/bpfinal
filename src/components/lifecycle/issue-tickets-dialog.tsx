@@ -103,7 +103,7 @@ export function IssueTicketsDialog({ open, groups, batches, drafts, loading, loa
 
   return (
     <Dialog open={open} onOpenChange={(value) => { if (!submitting) onOpenChange(value) }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader><DialogTitle>Issue tickets</DialogTitle><DialogDescription>Issue from a confirmed allocation. Quantities are checked against current approvals and issuances.</DialogDescription></DialogHeader>
         <form id="issue-tickets-form" className="space-y-4" onSubmit={submit}>
           <div className="space-y-2"><Label htmlFor="issue-allocation">Confirmed allocation item</Label><select id="issue-allocation" className={selectClassName} required disabled={loading || groups.length === 0} value={selection} onChange={(event) => { setSelection(event.target.value); setQuantity(1); if (!initialBatchId) setBatchId("") }}><option value="">{loading ? "Checking allocations…" : groups.length ? "Select an allocation item" : "No issuable allocation items"}</option>{groups.map((candidate) => <option key={candidate.item.id} value={candidate.item.id}>{candidate.allocation.allocationNumber} · {candidate.item.ticketCategory.displayName} · {candidate.remaining} remaining</option>)}</select>{!canReadRequests && <p className="text-xs text-muted-foreground">Detailed cross-request remaining checks require requests:read. The server validates every issuance.</p>}</div>

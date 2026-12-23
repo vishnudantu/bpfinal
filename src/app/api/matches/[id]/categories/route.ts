@@ -1,7 +1,9 @@
-import { NextRequest, NextResponse } from "next/server"
+import { NextResponse, NextRequest } from "next/server"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
-import { getSession, hasPermission, hasRole } from "@/lib/auth"
+import { hasPermission, withSessionOr } from "@/lib/auth-server"
+import { recordAudit } from '@/lib/audit'
+import { ownedByTenant } from '@/lib/tenant-context'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -19,8 +21,9 @@ const categoryCreateSchema = z.object({
 export async function GET(_request: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params
-    const session = await getSession()
-    if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    // Resolved once; everything below runs inside the session's tenant scope, so a match id
+    // belonging to another tenant resolves to nothing rather than to that tenant's data.
+    return await withSessionOr(NextResponse.json({ error: "Unauthorized" }, { status: 401 }), async (session) => {
     if (!hasPermission(session.permissions, "requests:read")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
@@ -51,6 +54,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     })
 
     return NextResponse.json({ categories })
+    })
   } catch (error: unknown) {
     console.error("Error fetching match categories:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
@@ -60,8 +64,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 export async function POST(request: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params
-    const session = await getSession()
-    if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    return await withSessionOr(NextResponse.json({ error: "Unauthorized" }, { status: 401 }), async (session) => {
     if (!hasPermission(session.permissions, "matches:write") && !hasPermission(session.permissions, "matches:configure")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
@@ -72,7 +75,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       const match = await tx.match.findUnique({ where: { id: matchId }, select: { id: true, title: true } })
       if (!match) return null
       const created = await tx.ticketCategory.create({
-        data: {
+        data: ownedByTenant({
           matchId,
           name: input.name.toUpperCase().replace(/[^A-Z0-9]+/g, "_"),
           displayName: input.displayName,
@@ -80,16 +83,17 @@ export async function POST(request: NextRequest, context: RouteContext) {
           pricingTier: input.pricingTier,
           sortOrder: input.sortOrder ?? 0,
           colorCode: input.colorCode ?? null,
-        },
+        }),
       })
-      await tx.auditEvent.create({ data: {
+      await recordAudit(tx, {
         userId: session.userId, matchId, entityType: "TICKET_CATEGORY", entityId: created.id, action: "CREATE",
         newValues: JSON.stringify({ name: created.name, displayName: created.displayName }), changedFields: ["name", "displayName"],
-      } })
+      })
       return created
     })
     if (!category) return NextResponse.json({ error: "Match not found" }, { status: 404 })
     return NextResponse.json({ category }, { status: 201 })
+    })
   } catch (error: unknown) {
     if (typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2002") {
       return NextResponse.json({ error: "A category with this name already exists for the match" }, { status: 409 })

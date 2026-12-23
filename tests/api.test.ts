@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { ApiError, errorResponse, parseJsonBody, withApiHandler, withPermission } from '../src/lib/api'
-import type { SessionPayload } from '../src/lib/auth'
+import { ApiError, errorResponse, parseJsonBody, withApiHandler, withPermission } from '../src/lib/api-server'
+import type { SessionPayload } from '../src/lib/auth-server'
 
 const session: SessionPayload = {
   userId: 'user-1',
   email: 'operator@example.test',
   fullName: 'Test Operator',
   roles: ['OPERATOR'],
-  permissions: ['matches:read'],
+  permissions: ['matches:read'], tenantId: null, tenantBranding: null
 }
 
 describe('API response and error handling', () => {
@@ -80,7 +80,7 @@ describe('authentication and authorization wrappers', () => {
 
   it('returns 403 when the required permission is missing', async () => {
     const handler = jest.fn()
-    const unprivileged: SessionPayload = { ...session, permissions: [] }
+    const unprivileged: SessionPayload = { ...session, permissions: [] , tenantId: null, tenantBranding: null}
     const wrapped = withPermission('matches:read', handler, async () => unprivileged)
     const response = await wrapped(new NextRequest('http://localhost/api/matches'))
 

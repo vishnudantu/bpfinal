@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client'
 import ExcelJS from 'exceljs'
+import { ownedByTenant } from '../tenant-context'
 
 const prisma = new PrismaClient()
 
@@ -212,7 +213,7 @@ export async function importManifestToDatabase(filePath: string, userId: string)
   if (!parsed.match) throw new Error('The workbook does not contain a Sheet1 manifest')
   let match = await prisma.match.findFirst({ where: { title: parsed.match.title, matchDate: parsed.match.matchDate } })
   if (!match) {
-    match = await prisma.match.create({ data: {
+    match = await prisma.match.create({ data: ownedByTenant({
       title: parsed.match.title,
       tournament: parsed.match.tournament,
       format: parsed.match.format,
@@ -223,7 +224,7 @@ export async function importManifestToDatabase(filePath: string, userId: string)
       matchAdminId: userId,
       totalInventory: parsed.inventoryPools.reduce((sum, pool) => sum + pool.stadiumCapacity, 0),
       notes: parsed.match.notes,
-    } })
+    }) })
   }
   const categoryMap = new Map<string, string>()
   for (const category of parsed.categories) {
@@ -231,10 +232,10 @@ export async function importManifestToDatabase(filePath: string, userId: string)
     if (existing) {
       categoryMap.set(category.name, existing.id)
     } else {
-      const created = await prisma.ticketCategory.create({ data: {
+      const created = await prisma.ticketCategory.create({ data: ownedByTenant({
         matchId: match.id, name: category.name, displayName: category.displayName,
         pricingTier: category.pricingTier, sortOrder: category.pricingTier,
-      } })
+      }) })
       categoryMap.set(category.name, created.id)
     }
   }
@@ -245,13 +246,13 @@ export async function importManifestToDatabase(filePath: string, userId: string)
     await prisma.inventoryPool.upsert({
       where: { id },
       update: {},
-      create: {
+      create: ownedByTenant({
         id, matchId: match.id, ticketCategoryId: categoryId,
         standName: pool.zone || pool.standName, blockName: pool.blockName, gateName: pool.gateNo,
         ticketFormat: 'PHYSICAL', faceValue: pool.faceValue, pricingCategory: pool.pricingCategory,
         totalQuantity: pool.totalQuantity, reservedQuantity: pool.reservedQuantity, availableQuantity: pool.availableQuantity,
         notes: `Zone: ${pool.zone || 'N/A'}, Type: ${pool.typeOfStand}, Phased sales: P1=${pool.phase1ForSale}, P2=${pool.phase2ForSale}, P3=${pool.phase3ForSale}`,
-      },
+      }),
     })
   }
   return { matchId: match.id, inventoryCount: parsed.inventoryPools.length }
@@ -260,11 +261,11 @@ export async function importManifestToDatabase(filePath: string, userId: string)
 async function getOrCreateVenue(venueName: string): Promise<string> {
   let venue = await prisma.venue.findFirst({ where: { name: { contains: venueName.split(' ')[0] } } })
   if (!venue) {
-    venue = await prisma.venue.create({ data: {
+    venue = await prisma.venue.create({ data: ownedByTenant({
       name: venueName,
       shortName: venueName.split(' ').slice(0, 2).join(' '),
       city: 'Visakhapatnam', state: 'Andhra Pradesh', country: 'India',
-    } })
+    }) })
   }
   return venue.id
 }

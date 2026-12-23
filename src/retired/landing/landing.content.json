@@ -1,0 +1,59 @@
+{
+  "hero": {
+    "title": "Behind the Play",
+    "subtitle": "Powering Cricket Ticketing Excellence",
+    "description": "The world's most advanced multi-tenant ticketing platform built specifically for cricket associations, stadiums, and event organizers.",
+    "ctaPrimary": "Start Free Trial",
+    "ctaSecondary": "View Demo"
+  },
+  "features": [
+    {
+      "title": "Multi-Tenant Architecture",
+      "description": "Isolate data and branding for each cricket association while sharing infrastructure for optimal cost efficiency.",
+      "icon": "🏢"
+    },
+    {
+      "title": "Stadium Layout Builder",
+      "description": "Visually design your venue with interactive seating maps, blocks, and inventory pools.",
+      "icon": "🏟️"
+    },
+    {
+      "title": "Approval Workflows",
+      "description": "Configure custom approval processes with role-based approvers, deadlines, and escalation rules.",
+      "icon": "✅"
+    }
+  ],
+  "stats": [
+    { "number": "12M+", "label": "Tickets Issued" },
+    { "number": "240+", "label": "Cricket Venues" },
+    { "number": "47", "label": "International Matches" },
+    { "number": "99.99%", "label": "Uptime SLA" }
+  ],
+  "testimonials": [
+    {
+      "quote": "Behind the Play transformed our ticketing process. We've reduced manual work by 85% and increased revenue by 32% through optimized pricing and inventory management.",
+      "author": "Rajesh Kumar",
+      "role": "Secretary, Andhra Cricket Association",
+      "avatar": "https://i.pravatar.cc/150?img=1"
+    },
+    {
+      "quote": "The stadium layout builder saved us weeks of configuration time. Our entire venue is mapped in under an hour, and we've already processed 2 million tickets this season.",
+      "author": "Sarah Johnson",
+      "role": "Operations Director, MCG Stadium",
+      "avatar": "https://i.pravatar.cc/150?img=2"
+    },
+    {
+      "quote": "Multi-tenancy allows us to serve multiple associations from a single platform while maintaining complete data isolation and custom branding for each client.",
+      "author": "David Chen",
+      "role": "CTO, Cricket Solutions Ltd",
+      "avatar": "https://i.pravatar.cc/150?img=3"
+    }
+  ],
+  "branding": {
+    "primaryColor": "#3b82f6",
+    "secondaryColor": "#8b5cf6",
+    "accentColor": "#10b981",
+    "logoUrl": "/logo.svg",
+    "monogramUrl": "/monogram.svg"
+  }
+}

@@ -6,25 +6,6 @@ export const SESSION_DURATION_SECONDS = 24 * 60 * 60
 export const SESSION_DURATION_MS = SESSION_DURATION_SECONDS * 1000
 export const DEFAULT_CALLBACK_PATH = '/dashboard'
 
-// Middleware bundles only this edge-safe module; server-only auth imports Node crypto and Prisma.
-const navigationTokenSchema = z.object({
-  sub: z.string().min(1),
-  sid: z.string().min(1),
-})
-
-export interface SessionTokenClaims {
-  userId: string
-  sessionId: string
-}
-
-export interface SessionPayload {
-  userId: string
-  email: string
-  fullName: string
-  roles: string[]
-  permissions: string[]
-}
-
 let ephemeralDevelopmentSecret: Uint8Array | undefined
 
 export function getJwtSecret(): Uint8Array {
@@ -49,6 +30,51 @@ export function getJwtSecret(): Uint8Array {
     ephemeralDevelopmentSecret = randomValues
   }
   return ephemeralDevelopmentSecret
+}
+
+// Middleware bundles only this edge-safe module; server-only auth imports Node crypto and Prisma.
+const navigationTokenSchema = z.object({
+  sub: z.string().min(1),
+  sid: z.string().min(1),
+})
+
+export interface SessionTokenClaims {
+  userId: string
+  sessionId: string
+  tenantId?: string
+}
+
+/** Shape stored in `Tenant.branding`. `logo` is nullable: onboarding writes `null` when no logo URL is given. */
+export interface TenantBranding {
+  name: string
+  logo: string | null
+  primaryColor: string
+  secondaryColor: string
+}
+
+export interface SessionPayload {
+  userId: string
+  email: string
+  fullName: string
+  tenantId: string | null
+  tenantBranding: TenantBranding | null
+  roles: string[]
+  permissions: string[]
+}
+
+// `Tenant.branding` is an untyped Json column, so stored JSON must be validated before it
+// reaches a session payload. Anything that does not match yields no branding rather than a cast.
+const tenantBrandingSchema = z.object({
+  name: z.string(),
+  logo: z.string().nullable(),
+  primaryColor: z.string(),
+  secondaryColor: z.string(),
+})
+
+/** Narrows raw `Tenant.branding` JSON to `TenantBranding`, or returns null when it is malformed. */
+export function parseTenantBranding(value: unknown): TenantBranding | null {
+  const parsed = tenantBrandingSchema.safeParse(value)
+  return parsed.success ? parsed.data : null
 }
 
 export async function verifySessionToken(token: string): Promise<SessionTokenClaims | null> {

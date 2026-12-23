@@ -1,14 +1,34 @@
-import type { Metadata } from "next"
-import { Inter } from "next/font/google"
+import type { Metadata, Viewport } from "next"
+import { Inter, Source_Serif_4 } from "next/font/google"
 import "./globals.css"
 import { Providers } from "./providers"
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" })
+// Editorial face for headings. Variable: one file covers every weight.
+const sourceSerif = Source_Serif_4({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-display" })
+
+const siteName = "Behindplay"
+const description =
+  "Sports administration and operations: ticket requests, approvals, quotas, inventory, distribution and gate scanning for associations, federations, leagues and stadium operators."
 
 export const metadata: Metadata = {
-  title: "ACA TicketOps | Andhra Cricket Association",
-  description: "Cricket Match Ticket Request, Approval, Allocation and Distribution Management Platform",
-  keywords: ["cricket", "ticket", "management", "ACA", "Andhra Cricket Association"],
+  metadataBase: new URL("https://behindplay.com"),
+  applicationName: siteName,
+  title: {
+    default: `${siteName} — Sports administration and operations`,
+    template: `%s | ${siteName}`,
+  },
+  description,
+  keywords: ["sports administration", "ticketing operations", "approvals", "quotas", "inventory", "gate scanning"],
+  icons: {
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }, { url: "/favicon.ico", sizes: "any" }],
+    apple: "/icon-192.png",
+  },
+  manifest: "/manifest.json",
+}
+
+export const viewport: Viewport = {
+  themeColor: "#101021",
 }
 
 export default function RootLayout({
@@ -18,7 +38,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${inter.variable} font-sans antialiased`}>
+      <body className={`${inter.variable} ${sourceSerif.variable} font-sans antialiased`}>
         <Providers>{children}</Providers>
       </body>
     </html>

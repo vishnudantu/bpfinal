@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { hasPermission } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
 
 const templateSchema = z.enum(['requests', 'requesters', 'inventory', 'quotas', 'distribution'])
 
@@ -77,7 +77,7 @@ export const GET = withApiHandler(async (request: NextRequest, session) => {
   return new NextResponse(body, {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="aca-ticketops-${type.data}-template.csv"`,
+      'Content-Disposition': `attachment; filename="behindplay-${type.data}-template.csv"`,
       'Cache-Control': 'no-store',
     },
   })

@@ -2,8 +2,8 @@ import { godModeUser } from '@/lib/god-mode'
 import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { z, ZodError } from 'zod'
-import { getSession, hasPermission, hasRole, type SessionPayload } from '@/lib/auth'
-import { sendNotification } from '@/lib/notifications'
+import { hasPermission, hasRole, withSessionOr, type SessionPayload } from '@/lib/auth-server'
+import { queueNotification } from '@/lib/notification-outbox'
 import {
   approvalActionSchema,
   buildApprovalActionSchema,
@@ -17,6 +17,8 @@ import {
 } from '@/lib/lifecycle-rules'
 import { allocateFinalApproval } from '@/lib/final-approval-allocation'
 import { prisma } from '@/lib/prisma'
+import { recordAudit } from '@/lib/audit'
+import { allOwnedByTenant } from '@/lib/tenant-context'
 
 type Transaction = Prisma.TransactionClient
 
@@ -33,8 +35,8 @@ type RoleClient = Pick<Prisma.TransactionClient, 'roleAssignment'>
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
-    const session = await getSession()
-    if (!session) return responseError('Unauthorized', 401)
+    // Resolved once; everything below runs inside the session's tenant scope.
+    return await withSessionOr(responseError('Unauthorized', 401), async (session) => {
     if (!hasPermission(session.permissions, 'approvals:read')) return responseError('Forbidden', 403)
     const query = approvalListQuerySchema.parse(Object.fromEntries(request.nextUrl.searchParams))
     const roleIds = await activeRoleIds(prisma, session.userId)
@@ -67,6 +69,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       quickApproval: session.userId === designatedUser &&
         (step.assignedToId === session.userId || (step.assignedRoleId !== null && roleIds.includes(step.assignedRoleId))),
     })), total })
+    })
   } catch (error: unknown) {
     return handleError(error, 'Failed to list approval steps')
   }
@@ -74,8 +77,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const session = await getSession()
-    if (!session) return responseError('Unauthorized', 401)
+    // Resolved once; everything below runs inside the session's tenant scope.
+    return await withSessionOr(responseError('Unauthorized', 401), async (session) => {
     if (!hasPermission(session.permissions, 'approvals:decide')) return responseError('Forbidden', 403)
     const body = await request.json()
     const withoutNotes = (body?.action === 'APPROVE' || body?.action === 'PARTIAL') && !body?.remarks?.trim?.()
@@ -117,13 +120,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }
       assertDecisionQuantities(step.request.items, input, step.stepDefinition.allowPartialApproval)
       await claimStepAndRequest(tx, step, input.action)
-      return input.action === 'APPROVE' || input.action === 'PARTIAL'
+      const result = await (input.action === 'APPROVE' || input.action === 'PARTIAL'
         ? approveStep(tx, step, input, session)
-        : closeRequest(tx, step, input, session)
+        : closeRequest(tx, step, input, session))
+      // The requester's notification is queued IN this transaction (the transactional outbox), so
+      // it commits with the decision or not at all. It used to be sent after the transaction and
+      // its failures were discarded, so a decision could be committed with its notification lost.
+      if (result.requestStatus !== 'UNDER_REVIEW') await queueDecisionNotification(tx, step, result)
+      return result
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
-    // Fire-and-forget requester notification; delivery is logged, never blocks the decision.
-    if (result.requestStatus !== 'UNDER_REVIEW') void notifyDecision(result.requestStatus, input.stepId).catch(() => undefined)
     return NextResponse.json({ success: true, ...result })
+    })
   } catch (error: unknown) {
     return handleError(error, 'Failed to record approval decision')
   }
@@ -213,7 +220,7 @@ async function reviseRequest(
     data: { status: 'PENDING', startedAt: null, completedAt: null },
   })
   await tx.approvalStep.update({ where: { id: first.id }, data: { status: 'IN_PROGRESS', startedAt: new Date() } })
-  await tx.auditEvent.create({ data: {
+  await recordAudit(tx, {
     userId, matchId: request.matchId, entityType: 'REQUEST', entityId: request.id, action: 'REVISE_REQUEST',
     reason: input.reason, changedFields: ['requestedQuantity', 'preferredType', 'approvalWorkflow'],
     oldValues: JSON.stringify({
@@ -222,7 +229,7 @@ async function reviseRequest(
       items: request.items.map(({ id, requestedQuantity, approvedQuantity }) => ({ requestItemId: id, requestedQuantity, approvedQuantity })),
     }),
     newValues: JSON.stringify({ stepId: first.id, ticketType: input.ticketType, totalRequested, totalApproved: 0, items: input.items }),
-  } })
+  })
   return { requestStatus: 'UNDER_REVIEW', totalRequested, totalApproved: 0 }
 }
 
@@ -280,7 +287,7 @@ async function closeRequest(tx: Transaction, step: ApprovalStep, input: Approval
 
 async function createDecisions(tx: Transaction, step: ApprovalStep, input: ApprovalInput, userId: string): Promise<void> {
   const items = input.items?.length ? input.items : [{ requestItemId: null, approvedQuantity: 0 }]
-  await tx.approvalDecision.createMany({ data: items.map((item) => ({
+  await tx.approvalDecision.createMany({ data: allOwnedByTenant(items.map((item) => ({
     stepId: step.id,
     requestId: step.requestId,
     requestItemId: item.requestItemId,
@@ -294,7 +301,7 @@ async function createDecisions(tx: Transaction, step: ApprovalStep, input: Appro
     remarks: input.remarks,
     confidentialRemarks: input.confidentialRemarks,
     rulesApplied: `Request version ${step.request.version}`,
-  })) })
+  }))) })
 }
 
 async function activeRoleIds(client: RoleClient, userId: string): Promise<string[]> {
@@ -314,7 +321,7 @@ async function activeRoleIds(client: RoleClient, userId: string): Promise<string
 }
 
 async function audit(tx: Transaction, userId: string, matchId: string, entityId: string, action: string, oldValues: object, newValues: object): Promise<void> {
-  await tx.auditEvent.create({ data: {
+  await recordAudit(tx, {
     userId,
     matchId,
     entityType: 'APPROVAL_STEP',
@@ -323,7 +330,7 @@ async function audit(tx: Transaction, userId: string, matchId: string, entityId:
     oldValues: JSON.stringify(oldValues),
     newValues: JSON.stringify(newValues),
     changedFields: ['status'],
-  } })
+  })
 }
 
 function handleError(error: unknown, fallback: string): NextResponse {
@@ -340,14 +347,27 @@ function responseError(error: string, status: number): NextResponse {
 }
 
 
-async function notifyDecision(requestStatus: string, stepId: string): Promise<void> {
-  const step = await prisma.approvalStep.findUnique({
-    where: { id: stepId },
-    select: { request: { select: { requestNumber: true, createdById: true, totalApproved: true, totalRequested: true } } },
+/**
+ * Queues the requester's notification for a decision, inside the decision's own transaction.
+ *
+ * Everything the message needs is already loaded on `step`: the request, its number, who created
+ * it and the totals after the decision. Nothing is read a second time, so the notification
+ * describes exactly the decision being committed. The wording is unchanged from before.
+ *
+ * The recipient is the requester. If they have no email address, the outbox records the
+ * notification as skipped with that reason; it does not invent an address for them.
+ */
+async function queueDecisionNotification(
+  tx: Transaction,
+  step: ApprovalStep,
+  result: { requestStatus: string; totalApproved: number },
+): Promise<void> {
+  const { requestNumber, createdById, totalRequested } = step.request
+  const status = result.requestStatus.toLowerCase().replace('_', ' ')
+  await queueNotification(tx, {
+    userId: createdById,
+    channel: 'EMAIL',
+    subject: `Ticket request ${requestNumber} ${status}`,
+    body: `Your request ${requestNumber} is ${status}. Approved ${result.totalApproved} of ${totalRequested} tickets.`,
   })
-  if (!step) return
-  const { requestNumber, createdById, totalApproved, totalRequested } = step.request
-  const subject = `Ticket request ${requestNumber} ${requestStatus.toLowerCase().replace('_', ' ')}`
-  const body = `Your request ${requestNumber} is ${requestStatus.toLowerCase().replace('_', ' ')}. Approved ${totalApproved} of ${totalRequested} tickets.`
-  await sendNotification({ recipientId: createdById, channel: 'EMAIL', subject, body, templateKey: ['APPROVED', 'PARTIALLY_APPROVED'].includes(requestStatus) ? 'request_approved' : requestStatus === 'RETURNED' ? undefined : 'request_rejected' })
 }

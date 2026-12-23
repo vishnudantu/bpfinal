@@ -1,8 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { hasPermission } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
+import { recordAudit } from '@/lib/audit'
+import { ownedByTenant } from '@/lib/tenant-context'
 
 interface Context { params: Promise<{ id: string }> }
 const idSchema = z.string().trim().min(1).max(100)
@@ -29,13 +31,13 @@ export const POST = withApiHandler<Context>(async (request, session, context) =>
   if (!requestRecord) return NextResponse.json({ error: 'Request not found' }, { status: 404 })
   const comment = await prisma.$transaction(async (tx) => {
     const created = await tx.requestComment.create({
-      data: { requestId: id, authorId: session.userId, content, isInternal: true },
+      data: ownedByTenant({ requestId: id, authorId: session.userId, content, isInternal: true }),
       include: { author: { select: { id: true, fullName: true, designation: true } } },
     })
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, matchId: requestRecord.matchId, entityType: 'REQUEST', entityId: id, action: 'COMMENT',
       changedFields: ['content'],
-    } })
+    })
     return created
   })
   return NextResponse.json({ success: true, comment }, { status: 201 })

@@ -1,6 +1,8 @@
 import { availableForPurpose, purposeAllocations } from '@/lib/purpose-balances'
 import type { Prisma } from '@prisma/client'
 import { LifecycleRuleError } from '@/lib/lifecycle-rules'
+import { recordAudit } from './audit'
+import { ownedByTenant } from './tenant-context'
 
 type AllocationRequest = Prisma.RequestGetPayload<{
   include: { items: { include: { ticketCategory: true } } }
@@ -82,6 +84,8 @@ export async function allocateFinalApproval(
       if (quantity <= 0) continue
       available.set(pool.id, balance - quantity)
       remaining -= quantity
+      // A nested create derives its tenant from the parent through the composite foreign key;
+      // the child must not be given one.
       items.push({
         requestItemId: item.id, inventoryPoolId: pool.id, ticketCategoryId: category.id,
         quantity, standName: pool.standName, blockName: pool.blockName,
@@ -92,11 +96,12 @@ export async function allocateFinalApproval(
   }
 
   const confirmedAt = new Date()
-  const allocation = await tx.allocation.create({ data: {
+  const allocation = await tx.allocation.create({ data: ownedByTenant({
     allocationNumber: `AUTO-${stepId}`, matchId: request.matchId, requestId: request.id,
     officerId, confirmedBy: officerId, confirmedAt, status: 'CONFIRMED', totalQuantity,
+    // The items are nested children: their tenant comes from this allocation, never from them.
     items: { create: items.map((item) => ({ ...item, confirmedAt })) },
-  } })
+  }) })
   for (const pool of pools) {
     const next = available.get(pool.id) ?? pool.availableQuantity
     const quantity = (initial.get(pool.id) ?? 0) - next
@@ -106,7 +111,7 @@ export async function allocateFinalApproval(
       data: { availableQuantity: { decrement: quantity }, allocatedQuantity: { increment: quantity } },
     })
     if (result.count !== 1) throw new LifecycleRuleError('Inventory changed; retry approval', 409)
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: officerId, matchId: request.matchId, entityType: 'INVENTORY', entityId: pool.id,
       action: 'AUTO_ALLOCATE', changedFields: ['availableQuantity', 'allocatedQuantity'],
       oldValues: JSON.stringify({ availableQuantity: pool.availableQuantity, allocatedQuantity: pool.allocatedQuantity }),
@@ -114,7 +119,7 @@ export async function allocateFinalApproval(
         requestId: request.id, allocationId: allocation.id, categoryId: pool.ticketCategoryId, quantity,
         availableQuantity: pool.availableQuantity - quantity, allocatedQuantity: pool.allocatedQuantity + quantity,
       }),
-    } })
+    })
   }
   for (const [id, quantity] of quotaUse) {
     await tx.quotaPool.update({ where: { id }, data: { consumedQuantity: { increment: quantity } } })

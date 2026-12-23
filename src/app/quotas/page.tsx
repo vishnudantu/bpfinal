@@ -152,15 +152,15 @@ function DeleteConfirmDialog({ quota, open, onClose, onConfirm }: {
 export default function QuotasPage() {
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
-  const { user } = useSession()
+  const { session } = useSession()
   const { toast } = useToast()
   const [matchId, setMatchId] = useState("all")
   const [matches, setMatches] = useState<{ id: string; title: string }[]>([])
   const [editing, setEditing] = useState<Quota | null>(null)
   const [deleting, setDeleting] = useState<Quota | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
-  const canWrite = Boolean(user?.permissions.includes("quotas:write"))
-  const canDelete = Boolean(user?.roles?.includes("SUPER_ADMIN"))
+  const canWrite = Boolean(session?.permissions.includes("quotas:write"))
+  const canDelete = Boolean(session?.roles?.includes("SUPER_ADMIN"))
   const { data, loading, error, retry } = useOperationData(
     (signal) => getQuotas(signal, { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE, matchId }),
     [page, matchId],

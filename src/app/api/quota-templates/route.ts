@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { hasPermission } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
+import { recordAudit } from '@/lib/audit'
+import { ownedByTenant } from '@/lib/tenant-context'
 
 const templateSchema = z.object({
   name: z.string().trim().min(2).max(100).regex(/^[A-Za-z0-9][A-Za-z0-9 _&/-]*$/, 'Use letters, numbers, spaces, ampersands, hyphens or slashes'),
@@ -25,13 +27,13 @@ export const POST = withApiHandler(async (request: NextRequest, session) => {
   const normalised = data.name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '')
   const template = await prisma.$transaction(async (tx) => {
     const created = await tx.quotaTemplate.create({
-      data: { name: normalised, displayName: data.displayName, description: data.description ?? null },
+      data: ownedByTenant({ name: normalised, displayName: data.displayName, description: data.description ?? null }),
     })
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, entityType: 'QUOTA_TEMPLATE', entityId: created.id, action: 'CREATE',
       newValues: JSON.stringify({ name: created.name, displayName: created.displayName }),
       changedFields: ['name', 'displayName'],
-    } })
+    })
     return created
   })
   return NextResponse.json({ success: true, template }, { status: 201 })

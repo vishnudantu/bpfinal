@@ -21,8 +21,26 @@ export interface AuthRateLimiter {
   succeed: (key: string) => void | Promise<unknown>
 }
 
+/**
+ * Whether a reverse proxy controlled by the operator fronts the application.
+ *
+ * Only then may `X-Forwarded-For` be believed. A client that reaches the application directly
+ * sets that header freely, so trusting it unconditionally would let an attacker choose a new
+ * rate-limit bucket for every password guess. Off by default.
+ */
+export function trustedProxyEnabled(): boolean {
+  return (process.env.TRUST_PROXY ?? '').trim().toLowerCase() === 'true'
+}
+
+/**
+ * Builds the rate-limit key for a sign-in attempt: one bucket per client address and email.
+ *
+ * The client address is taken from `X-Forwarded-For` only when a trusted proxy is configured.
+ * Otherwise the peer address is unknown and every caller shares a single bucket per email,
+ * which limits guessing more strictly rather than less.
+ */
 export function loginAttemptKey(request: Request, email: string): string {
   const forwardedAddress = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-  const address = forwardedAddress || 'local'
+  const address = trustedProxyEnabled() && forwardedAddress ? forwardedAddress : 'local'
   return `${address}:${email}`
 }

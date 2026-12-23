@@ -1,147 +1,101 @@
-# Deployment
+# ACA TicketOps — Deployment & Production Guide
 
 ## Environments
 
 | Environment | Purpose | Database | Domain | Access |
-|-------------|---------|----------|--------|--------|
-| `development` | Local dev, synthetic data | Local PostgreSQL (Docker) | `localhost:3000` | Developer |
-| `staging` | Integration testing, feature validation | Staging PostgreSQL | `staging.cr-sports.com` | Team |
-| `production` | Live customer traffic | Production PostgreSQL (multi-tenant) | `app.cr-sports.com` | Customers |
+|---|---|---|---|---|
+| `development` | Local dev, synthetic data | Local PostgreSQL (Docker) | `localhost:3000` | Developers |
+| `staging` | Integration testing, feature validation | Staging PostgreSQL | `staging.andhracricket.com` | Internal QA / Team |
+| `production` | Live ticket operations | Production PostgreSQL | `operations.andhracricket.com` | Authorized Staff |
+
+---
 
 ## Prerequisites
 
 - Node.js 20+ (LTS)
-- PostgreSQL 15+
-- Docker (for local DB)
-- GitHub CLI (`gh`) for CI/CD
-- Vercel CLI (optional, for preview deployments)
+- PostgreSQL 16+
+- Docker & Docker Compose (for containerized deployment)
+- Git
 
-## Local Development
+---
+
+## Quick Start (Local Development)
 
 ```bash
-# 1. Start PostgreSQL
+# 1. Start isolated PostgreSQL database via Docker Compose
 docker compose up -d postgres
 
-# 2. Install dependencies
-npm ci
+# 2. Run database setup script (creates database, applies schema, seeds test data)
+node scripts/demo-db.cjs
 
-# 3. Run migrations
-npx prisma migrate dev
-
-# 4. Seed synthetic data
-npm run db:seed
-
-# 5. Start dev server
-npm run dev
+# 3. Build and start application
+npm run build
+node scripts/start-demo.cjs
 ```
 
-## Environment Variables
+Open `http://localhost:3000` and sign in with the administrator account generated in `.env.demo` (`office@andhracricket.com`).
 
-| Variable | Development | Staging | Production | Required |
-|----------|-------------|---------|------------|----------|
-| `DATABASE_URL` | `postgresql://...` | `postgresql://...` | `postgresql://...` | ✓ |
-| `NEXTAUTH_SECRET` | Random 32-char | Random 32-char | Random 32-char | ✓ |
-| `NEXTAUTH_URL` | `http://localhost:3000` | `https://staging.cr-sports.com` | `https://app.cr-sports.com` | ✓ |
-| `JWT_SECRET` | Random 64-char | Random 64-char | Random 64-char | ✓ |
-| `SMTP_HOST` | `localhost:1025` (MailHog) | `smtp.sendgrid.net` | `smtp.sendgrid.net` | ✓ |
-| `SMTP_USER` | — | SendGrid API key | SendGrid API key | ✓ |
-| `SMTP_PASS` | — | SendGrid API key | SendGrid API key | ✓ |
-| `SMTP_FROM` | — | `noreply@cr-sports.com` | `noreply@cr-sports.com` | ✓ |
-| `SMTP_PORT` | `1025` | `587` | `587` | Optional |
-| `SMTP_SECURE` | `false` | `false` | `false` | Optional |
-| `REDIS_URL` | — | `redis://...` | `redis://...` | Optional |
-| `SENTRY_DSN` | — | Sentry DSN | Sentry DSN | Optional |
-| `FEATURE_FLAGS` | `all` | `ticketops,cms,accessops` | Per-tenant config | Optional |
+---
 
-## CI/CD Pipeline (GitHub Actions)
+## Environment Variables Reference
 
-**Status:** ✅ Configured in `.github/workflows/ci.yml`
+Copy `.env.example` to `.env` and configure the following variables:
 
-The CI pipeline runs automatically on every push and pull request:
+| Variable | Description | Required / Default |
+|---|---|---|
+| `DATABASE_URL` | PostgreSQL connection string (`postgresql://user:pass@host:5432/db`) | Required |
+| `JWT_SECRET` | Secret key for signing session tokens | Required (32+ chars) |
+| `POSTGRES_PASSWORD` | PostgreSQL superuser password | Required in Docker |
+| `REDIS_URL` | Redis connection URL for distributed rate limiting | Optional (falls back to local memory) |
+| `SMTP_HOST` | Outbound SMTP server hostname | Optional (falls back to mock logging) |
+| `SMTP_PORT` | Outbound SMTP server port | `587` |
+| `SMTP_SECURE` | Enable TLS (`true`/`false`) | `false` |
+| `SMTP_USER` | SMTP authentication username | Optional |
+| `SMTP_PASSWORD` | SMTP authentication password | Optional |
+| `SMTP_FROM` | Sender email address (`noreply@...`) | Required if using SMTP |
+| `NODE_ENV` | Environment mode (`production` or `development`) | `production` |
 
-1. **Lint** - ESLint checks for code quality
-2. **Type Check** - TypeScript compilation validation (`tsc --noEmit`)
-3. **Test** - Full test suite with PostgreSQL and Redis services
-4. **Build** - Production build verification
+---
 
-See `.github/workflows/ci.yml` for the complete workflow configuration.
+## Docker Deployment & Orchestration
 
-## Deployment Commands
+The platform provides a production-ready multi-stage `Dockerfile` and `docker-compose.yml`.
 
+### Build & Run
 ```bash
-# Staging (auto-deploy on merge to main)
-git push origin main
+# Validate compose configuration
+./deploy.sh check
 
-# Production (manual tag)
-git tag -a v1.0.0 -m "Release v1.0.0"
-git push origin v1.0.0
+# Build container images
+./deploy.sh build
 
-# Rollback
-git push origin v0.9.9:main --force  # staging
-git tag -d v1.0.0 && git push origin :refs/tags/v1.0.0  # production
+# Start services in production mode
+docker compose --profile migration up -d
 ```
 
-## Database Migrations
+### Database Migrations in Production
+Production deployments use `prisma migrate deploy` (executed safely by the Compose `migrate` service). **`prisma db push` is strictly prohibited in production.**
 
-```bash
-# Create migration
-npx prisma migrate dev --name <description>
+For upgrading existing databases, see the detailed [Operations Runbook](operations-runbook.md#1-migration-runbook).
 
-# Apply to staging
-npx prisma migrate deploy
+---
 
-# Apply to production (via CI)
-# Runs automatically on deployment
-```
+## Health Checks & Monitoring
 
-## Health Checks
+- **Endpoint**: `GET /api/health`
+- **Response**: `{ "status": "ok" }` (HTTP 200)
+- **SLA**: < 200ms response time.
+- **Logging**: Pino structured JSON logs output to `stdout` for container log shippers (Datadog, AWS CloudWatch, Loki).
 
-| Endpoint | Expected Response | SLA |
-|----------|-------------------|-----|
-| `GET /api/health` | `{ "status": "ok" }` | < 200ms |
+---
 
-## Monitoring & Alerting
+## Backup & Disaster Recovery
 
-- **Uptime:** Pingdom / UptimeRobot on `/api/health`
-- **Errors:** Sentry (all environments)
-- **Performance:** Vercel Analytics + OpenTelemetry
-- **Logs:** Structured JSON to stdout (collected by Loki/Datadog)
-- **Alerts:** PagerDuty for `error_rate > 5%`, `db_down`, `deployment_failed`
-
-## Backup & Recovery
-
-| Asset | Frequency | Retention | Recovery |
-|-------|-----------|-----------|----------|
-| PostgreSQL | Daily (point-in-time) | 30 days | PITR to any second |
-| Application code | Git history | Indefinite | `git checkout <tag>` |
-| Environment config | GitOps (sealed secrets) | Indefinite | Re-apply from repo |
-
-## Security
-
-- All secrets stored in GitHub Environments (not repo)
-- Production DB: private subnet, no public IP
-- TLS 1.3 enforced everywhere
-- CSP headers via `next.config.mjs`
-- Rate limiting via middleware (per-tenant, per-IP)
+- **Automated Backups**: Use the built-in backup utility (`src/lib/backup.ts`) via `pg_dump` and `pg_restore`.
+- **Retention**: Daily snapshots retained for at least 30 days in encrypted cloud storage (S3 / MinIO).
 
 ---
 
 ## Production Readiness Status
 
-**Last Updated:** 2026-12-03
-
-| Category | Status | Action Required |
-|----------|--------|-----------------|
-| Core Application | ✅ Complete | None - 10/10 modules verified |
-| Test Suite | ✅ Passing | None - 299 tests passing |
-| CI/CD Pipeline | ✅ Configured | None - `.github/workflows/ci.yml` active |
-| Environment Template | ✅ Created | Copy `.env.example` to `.env` and configure |
-| Email Integration | ⚠️ Pending | Configure SMTP provider (SendGrid/AWS SES) |
-| Production Database | ⚠️ Pending | Set up PostgreSQL with backups |
-| Redis Cache | ⚠️ Optional | Configure for production rate limiting |
-| Error Tracking | ⚠️ Pending | Set up Sentry or similar |
-| HTTPS/SSL | ⚠️ Pending | Configure on hosting platform |
-| Hosting Platform | ⚠️ Pending | Deploy to Vercel/AWS/Railway |
-
-**Ready for staging deployment:** ✅ Yes (configure environment variables first)  
-**Ready for production:** ⚠️ No (email integration and monitoring required)
+See `PRODUCTION_READINESS.md` and `ISSUES.md` for the complete implementation checklist and verification status.

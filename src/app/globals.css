@@ -4,52 +4,151 @@
 
 @layer base {
   :root {
+    /* Core surfaces */
     --background: 210 20% 98%;
     --foreground: 222.2 47% 11%;
     --card: 0 0% 100%;
     --card-foreground: 222.2 47% 11%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 47% 11%;
-    --primary: 152 69% 24%;
+
+    /* Primary — deep vivid blue (cricket identity) */
+    --primary: 217 91% 25%;
     --primary-foreground: 0 0% 98%;
+    --primary-glow: 217 91% 55%;
+
+    /* Secondary / muted. `--muted-foreground` is the grey of secondary text, placeholders and
+       helper text. It is dark enough to reach 4.5:1 on every light surface it is used on (6.3:1 on
+       white, 5.8:1 on the subtle grey), so small secondary text stays readable. */
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
     --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 152 69% 24%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 84.2% 60.2%;
+    --muted-foreground: 215.4 16.3% 39%;
+
+    /* Accent — vivid gold. Used as a background; text on it is ink. */
+    --accent: 45 93% 53%;
+    --accent-foreground: 222.2 47% 11%;
+
+    /* Destructive: a red that reads as text on white and on its own pale background (6.7:1 and
+       6.1:1). The previous red was 3.8:1 on white, under the 4.5:1 minimum for text. */
+    --destructive: 0 72% 41%;
     --destructive-foreground: 0 0% 98%;
+
+    /* Control outlines. `--input` is the border of a text field: darker than a decorative rule, so
+       the field's edge is visible against a white card (3.0:1 for a meaningful control boundary). */
     --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 152 69% 24%;
-    --radius: 0.5rem;
+    --input: 214.3 31.9% 70%;
+    --ring: 217 91% 35%;
+
+    --radius: 0.75rem;
     --surface-subtle: 210 30% 96%;
     --surface-elevated: 0 0% 100%;
+
+    /* Cricket identity — vivid deep blue + gold */
+    --cricket-blue: 217 91% 22%;
+    --cricket-blue-dark: 222 47% 11%;
+    --cricket-blue-foreground: 210 40% 98%;
+    --cricket-gold: 45 93% 53%;
+    --cricket-gold-light: 45 93% 70%;
+
+    /* Behindplay brand palette — the exact colours of the logo artwork. Hex, not HSL triplets:
+       they are also used as SVG fills and print rules, where a triplet cannot be written. */
+    --brand-ink: #101021;
+    --brand-cyan: #00AEED;
+    --brand-violet: #5C29F4;
+    --brand-pink: #FF165D;
+    --brand-orange: #FF7100;
+    /* The same four accents, darkened with ink for use as TEXT on a light surface. The pure logo
+       colours are bright: as text on white, cyan is 2.5:1, pink 3.8:1 and orange 2.8:1, all under
+       the 4.5:1 minimum. Violet already passes and is repeated unchanged so all four can be used
+       the same way. The pure colours remain the choice on the dark brand surfaces, and for fills. */
+    --brand-cyan-text: #057FB0;
+    --brand-violet-text: #5C29F4;
+    --brand-pink-text: #E71557;
+    --brand-orange-text: #C15809;
+    /* Ink at reduced strength for secondary text on white. 55% opacity ink is only 4.1:1 on white,
+       so it is not used for text; these two are 5.8:1 and 7.0:1. */
+    --brand-ink-secondary: #64646F;
+    --brand-ink-body: #585864;
+
+    /* New vivid accent hues */
+    --violet: 262 83% 58%;
+    --violet-foreground: 0 0% 100%;
+    --emerald: 148 83% 47%;
+    --emerald-foreground: 0 0% 100%;
+    --cyan: 199 89% 48%;
+    --cyan-foreground: 0 0% 100%;
+
+    /* Gradients */
+    --gradient-cricket: linear-gradient(135deg, hsl(var(--cricket-blue)), hsl(var(--cricket-blue-dark)));
+    --gradient-gold: linear-gradient(135deg, hsl(var(--cricket-gold)), hsl(var(--cricket-gold-light)));
+    --gradient-surface: linear-gradient(180deg, hsl(0 0% 100%), hsl(210 30% 96%));
+    --gradient-hero: linear-gradient(135deg, hsl(var(--cricket-blue)) 0%, hsl(var(--cricket-blue-dark)) 60%, hsl(var(--cricket-gold)) 100%);
+    --gradient-aurora: linear-gradient(135deg, hsl(217 91% 22% / 0.15), hsl(262 83% 58% / 0.1), hsl(45 93% 53% / 0.15));
+    --gradient-mesh: radial-gradient(circle at 10% 20%, hsl(217 91% 22% / 0.15), transparent 40%),
+                     radial-gradient(circle at 90% 80%, hsl(45 93% 53% / 0.12), transparent 40%),
+                     radial-gradient(circle at 50% 50%, hsl(262 83% 58% / 0.08), transparent 50%);
   }
 
   .dark {
+    /* Core surfaces */
     --background: 222.2 47% 7%;
     --foreground: 210 40% 98%;
     --card: 222.2 47% 9.5%;
     --card-foreground: 210 40% 98%;
     --popover: 222.2 47% 9.5%;
     --popover-foreground: 210 40% 98%;
-    --primary: 152 60% 36%;
-    --primary-foreground: 222.2 47.4% 11.2%;
+
+    /* Primary — vivid blue */
+    --primary: 217 91% 60%;
+    --primary-foreground: 222.2 47% 11%;
+    --primary-glow: 217 91% 70%;
+
     --secondary: 217.2 32.6% 17.5%;
     --secondary-foreground: 210 40% 98%;
     --muted: 217.2 32.6% 17.5%;
     --muted-foreground: 215 20.2% 65.1%;
-    --accent: 152 60% 36%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
+
+    --accent: 45 93% 58%;
+    --accent-foreground: 222.2 47% 11%;
+
+    /* Destructive in the dark theme is a LIGHT red: the same token is used for error text, and the
+       former dark red was 1.9:1 on a dark card, i.e. invisible. 7.0:1 on the card, 6.4:1 on the
+       pale red an alert paints behind it. */
+    --destructive: 0 78% 71%;
+    --destructive-foreground: 222.2 47% 11%;
+
     --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 152 60% 36%;
+    --input: 217.2 22% 46%;
+    --ring: 217 91% 60%;
+
     --surface-subtle: 222.2 40% 12%;
     --surface-elevated: 222.2 45% 11%;
+
+    /* Cricket identity (dark) */
+    --cricket-blue: 217 91% 45%;
+    --cricket-blue-dark: 222 47% 9%;
+    --cricket-blue-foreground: 210 40% 98%;
+    --cricket-gold: 45 93% 58%;
+    --cricket-gold-light: 45 93% 75%;
+
+    /* New vivid accent hues (dark) */
+    --violet: 262 83% 65%;
+    --violet-foreground: 0 0% 100%;
+    --emerald: 148 83% 55%;
+    --emerald-foreground: 0 0% 100%;
+    --cyan: 199 89% 55%;
+    --cyan-foreground: 0 0% 100%;
+
+    /* Gradients (dark) */
+    --gradient-cricket: linear-gradient(135deg, hsl(var(--cricket-blue)), hsl(var(--cricket-blue-dark)));
+    --gradient-gold: linear-gradient(135deg, hsl(var(--cricket-gold)), hsl(var(--cricket-gold-light)));
+    --gradient-surface: linear-gradient(180deg, hsl(222.2 45% 11%), hsl(222.2 40% 12%));
+    --gradient-hero: linear-gradient(135deg, hsl(var(--cricket-blue)) 0%, hsl(var(--cricket-blue-dark)) 60%, hsl(var(--cricket-gold)) 100%);
+    --gradient-aurora: linear-gradient(135deg, hsl(217 91% 45% / 0.2), hsl(262 83% 65% / 0.15), hsl(45 93% 58% / 0.2));
+    --gradient-mesh: radial-gradient(circle at 10% 20%, hsl(217 91% 45% / 0.2), transparent 40%),
+                     radial-gradient(circle at 90% 80%, hsl(45 93% 58% / 0.15), transparent 40%),
+                     radial-gradient(circle at 50% 50%, hsl(262 83% 65% / 0.1), transparent 50%);
   }
 }
 
@@ -61,6 +160,36 @@
     @apply bg-background text-foreground;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
+
+  /* The sign-in form panel is white with ink text in BOTH themes (see AuthShell). The theme
+     variables are reset to their light values inside it, so every shared control there — labels,
+     inputs, alerts — paints as it does in the light theme, and nothing can end up near-white on
+     white. `color-scheme: light` keeps native controls (the password reveal icon, the date
+     picker) dark-on-light to match. Colours only; no layout or behaviour is touched. */
+  [data-auth-form] {
+    color-scheme: light;
+    --background: 0 0% 100%;
+    --foreground: 222.2 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 47% 11%;
+    --primary: 217 91% 25%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 39%;
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --destructive: 0 72% 41%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 214.3 31.9% 80%;
+    --input: 214.3 31.9% 70%;
+    --ring: 217 91% 35%;
+    color: hsl(222.2 47% 11%);
+    background-color: hsl(0 0% 100%);
+  }
 }
 
 @layer utilities {
@@ -71,89 +200,199 @@
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
-  .surface-subtle {
-    background-color: hsl(var(--surface-subtle));
-  }
   .surface-elevated {
     background-color: hsl(var(--surface-elevated));
   }
-}
+  .gradient-cricket {
+    background-image: var(--gradient-cricket);
+  }
+  .gradient-gold {
+    background-image: var(--gradient-gold);
+  }
+  .gradient-surface {
+    background-image: var(--gradient-surface);
+  }
+  .gradient-hero {
+    background-image: var(--gradient-hero);
+  }
+  .gradient-aurora {
+    background-image: var(--gradient-aurora);
+  }
+  .gradient-mesh {
+    background: var(--gradient-mesh);
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
 
-/* Print styles */
-@media print {
-  .no-print,
-  aside,
-  header,
-  nav {
-    display: none !important;
+  /* Glassmorphism */
+  .glass {
+    background: hsl(var(--card) / 0.6);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid hsl(var(--border) / 0.5);
   }
-  .lg\:pl-64 {
-    padding-left: 0 !important;
+  .glass-strong {
+    background: hsl(var(--card) / 0.4);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid hsl(var(--border) / 0.4);
   }
-  main {
-    padding: 0 !important;
+
+  /* Glow shadows */
+  .shadow-glow-blue {
+    box-shadow: 0 0 24px hsl(var(--cricket-blue) / 0.25), 0 0 48px hsl(var(--cricket-blue) / 0.1);
   }
-  body {
-    background: white !important;
-    color: black !important;
-    font-size: 11pt;
+  .shadow-glow-gold {
+    box-shadow: 0 0 24px hsl(var(--cricket-gold) / 0.25), 0 0 48px hsl(var(--cricket-gold) / 0.1);
   }
-  .shadow-none,
-  .rounded-lg,
-  .rounded-md {
-    box-shadow: none !important;
+  .shadow-glow-violet {
+    box-shadow: 0 0 24px hsl(var(--violet) / 0.25), 0 0 48px hsl(var(--violet) / 0.1);
   }
-  table {
+  .shadow-glow-emerald {
+    box-shadow: 0 0 24px hsl(var(--emerald) / 0.25), 0 0 48px hsl(var(--emerald) / 0.1);
+  }
+  .shadow-glow-cyan {
+    box-shadow: 0 0 24px hsl(var(--cyan) / 0.25), 0 0 48px hsl(var(--cyan) / 0.1);
+  }
+
+  /* Gradient border via mask */
+  .gradient-border {
+    position: relative;
+    border-radius: var(--radius);
+  }
+  .gradient-border::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, hsl(var(--cricket-blue)), hsl(var(--cricket-gold)), hsl(var(--cyan)));
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: destination-out;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* Hover lift */
+  .hover-lift {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .hover-lift:hover {
+    transform: translateY(-4px);
+  }
+
+  /* Gradient text */
+  .text-gradient {
+    background: linear-gradient(135deg, hsl(var(--cricket-blue)), hsl(var(--cricket-gold)), hsl(var(--cyan)));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Animated gradient text */
+  .text-gradient-animated {
+    background: linear-gradient(-45deg, hsl(var(--cricket-blue)), hsl(var(--violet)), hsl(var(--cricket-gold)), hsl(var(--cyan)));
+    background-size: 300% 300%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: gradient-shift 4s ease infinite;
+  }
+
+  /* Shimmer skeleton */
+  .shimmer {
+    position: relative;
+    overflow: hidden;
+    background: hsl(var(--muted));
+  }
+  .shimmer::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -100%;
     width: 100%;
-    border-collapse: collapse;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, hsl(var(--accent) / 0.3), transparent);
+    animation: shimmer 2s infinite;
   }
-  th,
-  td {
-    border: 1px solid #d1d5db !important;
-    padding: 6px 8px !important;
+
+  /* Count-up feel via CSS (numeric counter animation) */
+  .count-up {
+    animation: count-up 1s ease-out forwards;
   }
-  tr {
-    break-inside: avoid;
+
+  /* Reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
-  .print-break-inside-avoid {
-    break-inside: avoid;
+}
+
+@layer components {
+  .cricket-badge {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border border-transparent;
+  }
+  .cricket-badge-blue {
+    @apply bg-cricket-blue/10 text-cricket-blue border-cricket-blue/20;
+  }
+  .cricket-badge-gold {
+    @apply bg-cricket-gold/10 text-cricket-gold border-cricket-gold/20;
+  }
+  .cricket-badge-violet {
+    @apply bg-violet/10 text-violet border-violet/20;
+  }
+  .cricket-badge-emerald {
+    @apply bg-emerald/10 text-emerald border-emerald/20;
+  }
+  .cricket-badge-cyan {
+    @apply bg-cyan/10 text-cyan border-cyan/20;
+  }
+
+  .stat-card {
+    @apply rounded-2xl border border-border/60 bg-card p-6 shadow-card transition-all duration-300 hover:shadow-card-hover hover:-translate-y-1;
+  }
+  .stat-card-gradient {
+    @apply bg-gradient-to-br from-cricket-blue/10 via-card to-card dark:from-cricket-blue/20;
+  }
+
+  .nav-item {
+    @apply flex items-center gap-3 rounded-lg px-3 py-1.5 pl-5 text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
+  }
+  .nav-item-active {
+    @apply bg-primary text-primary-foreground shadow-sm shadow-primary/20;
+  }
+  .nav-item-inactive {
+    @apply text-muted-foreground hover:bg-surface-subtle hover:text-foreground;
+  }
+
+  .group-title {
+    @apply flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs font-semibold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
+  }
+  .group-title-active {
+    @apply bg-primary/10 text-primary border border-primary/20;
+  }
+  .group-title-inactive {
+    @apply text-muted-foreground hover:bg-surface-subtle hover:text-foreground;
   }
 }
 
-/* Data table styles */
-.data-table {
-  @apply w-full caption-bottom text-sm text-foreground;
+@layer utilities {
+  .animate-in {
+    animation: fade-in-up 0.5s ease-out forwards;
+  }
+  .animate-stagger-1 { animation-delay: 0.05s; }
+  .animate-stagger-2 { animation-delay: 0.1s; }
+  .animate-stagger-3 { animation-delay: 0.15s; }
+  .animate-stagger-4 { animation-delay: 0.2s; }
+  .animate-stagger-5 { animation-delay: 0.25s; }
+  .animate-stagger-6 { animation-delay: 0.3s; }
 }
 
-.data-table th {
-  @apply h-10 px-3 text-left align-middle font-medium text-muted-foreground border-b border-border;
-}
-
-.data-table td {
-  @apply p-3 align-middle border-b border-border/50;
-}
-
-/* Form styles */
-.form-field {
-  @apply space-y-1.5;
-}
-
-.form-label {
-  @apply text-sm font-medium leading-none text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70;
-}
-
-.form-input {
-  @apply flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-colors;
-}
-
-/* Status badge styles */
-.status-badge {
-  @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border border-transparent;
-}
-
-.status-draft { @apply bg-muted text-muted-foreground dark:bg-muted/50 dark:text-muted-foreground; }
-.status-submitted { @apply bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200/50 dark:border-blue-800/30; }
-.status-under-review { @apply bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border-amber-200/50 dark:border-amber-800/30; }
 .status-approved { @apply bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200/50 dark:border-emerald-800/30; }
 .status-partially-approved { @apply bg-lime-50 text-lime-700 dark:bg-lime-950/40 dark:text-lime-300 border-lime-200/50 dark:border-lime-800/30; }
 .status-rejected { @apply bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200/50 dark:border-rose-800/30; }
@@ -168,14 +407,12 @@
 .status-partial-delivered { @apply bg-teal-50 text-teal-700 dark:bg-teal-950/40 dark:text-teal-300 border-teal-200/50 dark:border-teal-800/30; }
 .status-fully-delivered { @apply bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200/50 dark:border-emerald-800/30; }
 
-/* Priority badge styles */
 .priority-low { @apply bg-muted text-muted-foreground dark:bg-muted/50 dark:text-muted-foreground; }
 .priority-normal { @apply bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200/50 dark:border-blue-800/30; }
 .priority-high { @apply bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300 border-orange-200/50 dark:border-orange-800/30; }
 .priority-urgent { @apply bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200/50 dark:border-rose-800/30; }
 .priority-protocol { @apply bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300 border-purple-200/50 dark:border-purple-800/30; }
 
-/* Flashing emphasis for requested ticket categories in the approval queue */
 @keyframes category-flash {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.25; }
@@ -185,4 +422,34 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .category-flash { animation: none; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes slide-in-right {
+  from { transform: translateX(20px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 0 0 hsl(var(--cricket-blue) / 0.4); }
+  50% { box-shadow: 0 0 0 8px hsl(var(--cricket-blue) / 0); }
+}
+@keyframes gradient-shift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes shimmer {
+  0% { left: -100%; }
+  100% { left: 100%; }
+}
+@keyframes count-up {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }

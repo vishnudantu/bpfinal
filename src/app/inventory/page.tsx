@@ -33,7 +33,7 @@ export default function InventoryPage() {
   const [search, setSearch] = useState("")
   const [categoryId, setCategoryId] = useState("all")
   const [page, setPage] = useState(1)
-  const { user } = useSession()
+  const { session } = useSession()
   const [editing, setEditing] = useState<(typeof inventory)[number] | null>(null)
   const [adjustmentReason, setAdjustmentReason] = useState("")
   const [editForm, setEditForm] = useState({ totalQuantity: "", standName: "", blockName: "", gateName: "", rowStart: "", rowEnd: "", seatStart: "", seatEnd: "", ticketFormat: "PHYSICAL", ticketPurpose: "COMPLIMENTARY", pricingUnit: "PER_SEAT", complimentaryQuantity: "", purchaseQuantity: "", faceValue: "", notes: "" })
@@ -55,9 +55,9 @@ export default function InventoryPage() {
   const [editingCategory, setEditingCategory] = useState<{ id: string; displayName: string; pricingTier: number } | null>(null)
   const [deletingCategory, setDeletingCategory] = useState<{ id: string; displayName: string } | null>(null)
   const [createForm, setCreateForm] = useState({ matchId: "", ticketCategoryId: "", standName: "", blockName: "", gateName: "", ticketFormat: "PHYSICAL", ticketPurpose: "COMPLIMENTARY", pricingUnit: "PER_SEAT", complimentaryQuantity: "", purchaseQuantity: "", faceValue: "", totalQuantity: "" })
-  const canAdjust = Boolean(user?.permissions.includes("inventory:adjust"))
-  const canWrite = Boolean(user?.permissions.includes("inventory:write"))
-  const canDelete = Boolean(user?.roles?.includes("SUPER_ADMIN"))
+  const canAdjust = Boolean(session?.permissions.includes("inventory:adjust"))
+  const canWrite = Boolean(session?.permissions.includes("inventory:write"))
+  const canDelete = Boolean(session?.roles?.includes("SUPER_ADMIN"))
 
   async function openCreate() {
     setCreateError("")
@@ -135,26 +135,6 @@ export default function InventoryPage() {
     setCategoryError("")
   }
 
-  async function saveCategory(event: React.FormEvent) {
-    event.preventDefault()
-    if (!editingCategory) return
-    setCategorySaving(true)
-    setCategoryError("")
-    try {
-      const response = await fetch(`/api/ticket-categories/${encodeURIComponent(editingCategory.id)}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ displayName: categoryForm.displayName, pricingTier: Number(categoryForm.pricingTier) }),
-      })
-      const body = await response.json() as { error?: string }
-      if (!response.ok) throw new Error(body.error || "Unable to update category")
-      setEditingCategory(null)
-      await loadCategories(createForm.matchId)
-    } catch (cause: unknown) {
-      setCategoryError(cause instanceof Error ? cause.message : "Unable to update category")
-    } finally {
-      setCategorySaving(false)
-    }
-  }
 
   async function deleteCategory() {
     if (!deletingCategory) return
@@ -457,7 +437,7 @@ export default function InventoryPage() {
         </DialogContent>
       </Dialog>
       <Dialog open={createOpen} onOpenChange={(open) => { if (!createSaving) setCreateOpen(open) }}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent>
           <DialogHeader><DialogTitle>New inventory pool</DialogTitle><DialogDescription>Add ticket stock for a match category and seating location.</DialogDescription></DialogHeader>
           <form onSubmit={createInventory} className="space-y-4">
             {createError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{createError}</p>}
@@ -482,7 +462,7 @@ export default function InventoryPage() {
         </DialogContent>
       </Dialog>
       <Dialog open={categoryOpen} onOpenChange={(open) => { if (!categorySaving) setCategoryOpen(open) }}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-w-2xl">
           <DialogHeader><DialogTitle>Ticket categories</DialogTitle><DialogDescription>Add ticket categories for a match. They are then available when creating inventory pools and requests.</DialogDescription></DialogHeader>
           {categoryError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{categoryError}</p>}
           <div className="space-y-2"><Label htmlFor="category-match">Match</Label><select id="category-match" className={selectClassName} value={createForm.matchId} onChange={(event) => selectCategoryMatch(event.target.value)}><option value="">Select match</option>{matches.map((match) => <option key={match.id} value={match.id}>{match.title}</option>)}</select></div>

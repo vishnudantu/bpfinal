@@ -125,7 +125,7 @@ export function QuotaEditor({ open, onOpenChange, quota, matches, onSaved }: Quo
   }
 
   return <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next) }}>
-    <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+    <DialogContent className="max-w-2xl">
       <DialogHeader><DialogTitle>{quota ? "Edit quota pool" : "New quota pool"}</DialogTitle><DialogDescription>{quota ? `Update “${quota.displayName}” and its category allocations.` : "Choose a stakeholder group, match and category allocations. Capacity is validated on save."}</DialogDescription></DialogHeader>
       <form onSubmit={save} className="space-y-4">
         {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}

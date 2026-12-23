@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Mail, MessageSquare, Plug, Save, Smartphone, Webhook } from "lucide-react"
+import { Mail, Plug, Save, Smartphone, Webhook } from "lucide-react"
 import { useSession } from "@/hooks/use-session"
 import { MainLayout } from "@/components/layout/main-layout"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -53,14 +53,14 @@ const fields: { section: string; icon: React.ReactNode; description: string; fie
 ]
 
 export default function IntegrationsPage() {
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const { toast } = useToast()
   const [values, setValues] = React.useState<Values>({})
   const [loading, setLoading] = React.useState(true)
   const [saving, setSaving] = React.useState(false)
   const [error, setError] = React.useState("")
-  const canRead = Boolean(user?.permissions.includes("settings:read"))
-  const canWrite = Boolean(user?.permissions.includes("settings:write"))
+  const canRead = Boolean(session?.permissions.includes("settings:read"))
+  const canWrite = Boolean(session?.permissions.includes("settings:write"))
 
   React.useEffect(() => {
     if (sessionLoading || !canRead) { if (!sessionLoading) setLoading(false); return }

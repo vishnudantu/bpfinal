@@ -114,7 +114,7 @@ export function ApprovalDecisionDialog({ step, action, open, onOpenChange, onDec
 
   return (
     <Dialog open={open} onOpenChange={(value) => { if (!submitting) onOpenChange(value) }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{revising ? "Revise requested tickets" : titles[action]}</DialogTitle>
           <DialogDescription>{step.request.requestNumber} · {step.request.requester.fullName} · {step.name}</DialogDescription>

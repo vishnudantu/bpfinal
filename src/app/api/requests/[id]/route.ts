@@ -1,9 +1,11 @@
 import { Prisma } from '@prisma/client'
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { hasPermission, hasRole } from '@/lib/auth'
-import { ApiError, withApiHandler } from '@/lib/api'
+import { hasPermission, hasRole } from '@/lib/auth-server'
+import { ApiError, withApiHandler } from '@/lib/api-server'
+import { recordAudit } from '@/lib/audit'
+import { allOwnedByTenant, requireTenantScope } from '@/lib/tenant-context'
 
 interface Context { params: Promise<{ id: string }> }
 const requestIdSchema = z.string().trim().min(1).max(100)
@@ -87,10 +89,10 @@ export const PATCH = withApiHandler<Context>(async (request, session, context) =
         return { status: 422 as const, message: 'Every category must be active and belong to the match' }
       }
       await tx.requestItem.deleteMany({ where: { requestId: id } })
-      await tx.requestItem.createMany({ data: input.items.map((item) => ({
+      await tx.requestItem.createMany({ data: allOwnedByTenant(input.items.map((item) => ({
         requestId: id, ticketCategoryId: item.ticketCategoryId, requestedQuantity: item.requestedQuantity,
         preferredStand: item.preferredStand ?? null, notes: item.notes ?? null, requesterId: request.requesterId,
-      })) })
+      }))) })
     }
     const totalRequested = input.items
       ? input.items.reduce((sum, item) => sum + item.requestedQuantity, 0)
@@ -119,12 +121,12 @@ export const PATCH = withApiHandler<Context>(async (request, session, context) =
       await tx.approvalStep.updateMany({ where: { requestId: id }, data: { status: 'PENDING', startedAt: null, completedAt: null } })
       await tx.approvalStep.update({ where: { id: firstStep.id }, data: { status: 'IN_PROGRESS', startedAt: new Date(), completedAt: null } })
     }
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, matchId: current.matchId, entityType: 'REQUEST', entityId: id, action: 'UPDATE',
       oldValues: JSON.stringify({ status: current.status, assignedToId: current.assignedToId }),
       newValues: JSON.stringify({ status: updated.status, totalRequested: updated.totalRequested }),
       changedFields: Object.keys(input),
-    } })
+    })
     return { status: 200 as const, request: updated }
   }).catch((error: unknown) => {
     if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2025', 'P2034'].includes(error.code)) {
@@ -147,6 +149,9 @@ export const DELETE = withApiHandler<Context>(async (_request, session, context)
   if (!hasRole(session.roles, 'SUPER_ADMIN')) {
     return NextResponse.json({ error: 'Only a super administrator can delete a request' }, { status: 403 })
   }
+  // Deleting a tenant's records is tenant administration. It is refused in the platform
+  // scope, where it would reach every tenant's rows and an id could name any tenant's record.
+  requireTenantScope()
   const id = requestIdSchema.parse((await context.params).id)
   const result = await prisma.$transaction(async (tx) => {
     const current = await tx.request.findUnique({ where: { id }, select: { id: true, matchId: true, requestNumber: true } })

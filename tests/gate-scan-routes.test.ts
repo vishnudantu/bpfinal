@@ -1,5 +1,6 @@
+import { runInSessionScope } from '../src/lib/tenant-context'
 import { NextRequest } from 'next/server'
-import type { SessionPayload } from '../src/lib/auth'
+import type { SessionPayload } from '../src/lib/auth-server'
 
 const getSessionMock = jest.fn<Promise<SessionPayload | null>, []>()
 const prismaMock = {
@@ -9,8 +10,10 @@ const prismaMock = {
   auditEvent: { create: jest.fn() },
 }
 
-jest.mock('../src/lib/auth', () => ({
+jest.mock('../src/lib/auth-server', () => ({
   getSession: getSessionMock,
+  withSessionScope: (fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => runInSessionScope(session, () => fn(session))),
+  withSessionOr: (fallback: unknown, fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => (session ? runInSessionScope(session, () => fn(session)) : fallback)),
   hasPermission: (permissions: string[], required: string | string[]) =>
     (Array.isArray(required) ? required : [required]).every((permission) => permissions.includes(permission)),
 }))
@@ -26,9 +29,10 @@ jest.mock('qrcode', () => ({
 import { POST as gateScanPost, GET as gateScanGet } from '../src/app/api/gate-scan/route'
 import { POST as qrGeneratePost } from '../src/app/api/qr/generate/route'
 
+// A gate steward is a user of one tenant; the tenant is carried by the session, never the request.
 const session: SessionPayload = {
   userId: 'user-1', email: 'gate@example.test', fullName: 'Gate Operator',
-  roles: ['OPERATOR'], permissions: ['distribution:read', 'allocations:read'],
+  roles: ['OPERATOR'], permissions: ['distribution:read', 'allocations:read'], tenantId: 'tenant-1', tenantBranding: null
 }
 
 const VALID_PAYLOAD = 'CRS1:S-12345:match-1:cat-2:iss-9'

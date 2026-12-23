@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { parseJsonBody, withApiHandler } from '@/lib/api'
-import { hasPermission } from '@/lib/auth'
+import { parseJsonBody, withApiHandler } from '@/lib/api-server'
+import { hasPermission } from '@/lib/auth-server'
 import { prisma } from '@/lib/prisma'
 import { paginationQuerySchema } from '@/lib/validation'
 import { buildDataset, datasetToCsv, datasetToXlsx, EXPORT_TYPES, exportFileName, exportPermissions } from '@/lib/export/generators'
+import { ownedByTenant } from '@/lib/tenant-context'
 
 const typeSchema = z.enum(EXPORT_TYPES)
 const createSchema = z.object({
@@ -35,11 +36,11 @@ export const POST = withApiHandler(async (request, session) => {
     const dataset = await buildDataset(tx, data.type, data.matchId, data.filters)
     const csv = data.format === 'CSV' ? datasetToCsv(dataset) : null
     const bytes = csv === null ? await datasetToXlsx(dataset) : Buffer.from(csv, 'utf8')
-    await tx.exportJob.create({ data: {
+    await tx.exportJob.create({ data: ownedByTenant({
       jobNumber, matchId: data.matchId, exportType: data.type, format: data.format,
       filters: JSON.stringify({ matchId: data.matchId, ...data.filters }), status: 'COMPLETED',
       fileName, fileSize: bytes.byteLength, recordCount: dataset.rows.length, createdById: session.userId,
-    } })
+    }) })
     return bytes
   })
   return new NextResponse(new Uint8Array(output), { headers: {

@@ -1,9 +1,10 @@
-import { createHash } from 'node:crypto'
-import { randomBytes } from 'node:crypto'
+import { createHmac, randomBytes } from 'node:crypto'
 import { Buffer } from 'node:buffer'
 import { prisma } from '@/lib/prisma'
 import { ApiError } from '@/lib/api'
 import { loginRateLimiter } from '@/lib/auth-security'
+import { currentTenantScope, runAsVerifiedUser } from '@/lib/tenant-context'
+import { MFA_ISSUER } from '@/lib/brand'
 
 // Manual Base32 encoding/decoding (RFC 4648) since the Base32 class is not
 // available in the Node.js built-in Buffer in all environments.
@@ -64,13 +65,65 @@ function decodeBase32(input: string): Buffer {
 }
 
 /**
+ * The RFC 6238 / RFC 4226 HOTP value for one time step, as a decimal string.
+ *
+ * `counter` is the 30-second step count (TOTP) or the moving factor (HOTP). Pure and
+ * clock-free, so the same arithmetic can be checked against the RFC reference vectors.
+ */
+export function hotpAt(secretBase32: string, counter: number, digits = 6): string {
+  const key = decodeBase32(secretBase32)
+  // RFC 6238: the counter is a big-endian 64-bit integer...
+  let remaining = counter
+  const counterBuffer = Buffer.alloc(8)
+  for (let i = 7; i >= 0; i--) {
+    counterBuffer[i] = remaining & 0xff
+    remaining = Math.floor(remaining / 256)
+  }
+
+  // ...and the code is HMAC-SHA1(key, counter) (RFC 2104), not a plain hash of key||counter.
+  const hmac = createHmac('sha1', key).update(counterBuffer).digest()
+
+  const offset = hmac[hmac.length - 1] & 0x0f
+  const binary =
+    ((hmac[offset] & 0x7f) << 24) |
+    ((hmac[offset + 1] & 0xff) << 16) |
+    ((hmac[offset + 2] & 0xff) << 8) |
+    (hmac[offset + 3] & 0xff)
+
+  return (binary % 10 ** digits).toString().padStart(digits, '0')
+}
+
+/** The RFC 6238 TOTP value at an Unix time `timeSeconds`, for the given digit count. */
+export function totpAt(secretBase32: string, timeSeconds: number, digits = 6): string {
+  return hotpAt(secretBase32, Math.floor(timeSeconds / 30), digits)
+}
+
+/**
  * MFA (TOTP) service. Supports enrollment, verification, recovery codes, and
  * login-time MFA challenge. All secrets are stored as base32 plaintext in the
  * database (standard practice — the secret is only useful if an attacker already
  * has DB access, at which point the account is already compromised).
  */
+/**
+ * Runs MFA work on account `userId` under the identity the caller has already established.
+ *
+ * The service is reached in two situations, and neither may widen the other:
+ *
+ *   no session (sign-in)   the account was just proven by a password. The work runs as that
+ *                          one account, so it can touch nothing but its own row and tokens.
+ *   a session exists       the caller already authorised the target (the user itself, or an
+ *                          administrator holding `users:mfa_admin`). The session's own scope
+ *                          stays in force: a tenant session reaches its tenant's accounts only.
+ *
+ * It never replaces an existing scope: doing so would let a tenant administrator act on an
+ * account outside its tenant by calling a service method.
+ */
+function asAccount<T extends Promise<unknown>>(userId: string, work: () => T): T {
+  return currentTenantScope().kind === 'none' ? runAsVerifiedUser(userId, work) : work()
+}
+
 export class MfaService {
-  private readonly issuer = 'CR Sports Platform'
+  private readonly issuer = MFA_ISSUER
 
   /**
    * Generate a new TOTP secret and recovery codes for a user. Returns the
@@ -78,15 +131,17 @@ export class MfaService {
    * Does NOT enable MFA — call enableMfa after the user verifies the first code.
    */
   async enroll(userId: string): Promise<{ secret: string; recoveryCodes: string[] }> {
-    const secret = encodeBase32(randomBytes(20))
-    const recoveryCodes = Array.from({ length: 10 }, () => randomBytes(4).toString('hex'))
+    return asAccount(userId, async () => {
+      const secret = encodeBase32(randomBytes(20))
+      const recoveryCodes = Array.from({ length: 10 }, () => randomBytes(4).toString('hex'))
 
-    await prisma.user.update({
-      where: { id: userId },
-      data: { mfaSecret: secret },
+      await prisma.user.update({
+        where: { id: userId },
+        data: { mfaSecret: secret },
+      })
+
+      return { secret, recoveryCodes }
     })
-
-    return { secret, recoveryCodes }
   }
 
   /**
@@ -94,29 +149,31 @@ export class MfaService {
    * Also accepts a recovery code — if matched, that code is consumed and removed.
    */
   async verify(userId: string, code: string): Promise<boolean> {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, mfaSecret: true, mfaEnabled: true, mfaRecoveryCodes: true },
-    })
-    if (!user || !user.mfaSecret) throw new ApiError(400, 'MFA is not enrolled for this user')
-
-    const normalizedCode = code.trim().toUpperCase().replace(/\s/g, '')
-
-    // Try TOTP first
-    if (this.verifyTotp(user.mfaSecret, normalizedCode)) return true
-
-    // Try recovery codes
-    const recoveryCodes = user.mfaRecoveryCodes ?? []
-    const codeIndex = recoveryCodes.findIndex((c) => c === normalizedCode)
-    if (codeIndex !== -1) {
-      await prisma.user.update({
+    return asAccount(userId, async () => {
+      const user = await prisma.user.findUnique({
         where: { id: userId },
-        data: { mfaRecoveryCodes: recoveryCodes.filter((_, i) => i !== codeIndex) },
+        select: { id: true, mfaSecret: true, mfaEnabled: true, mfaRecoveryCodes: true },
       })
-      return true
-    }
+      if (!user || !user.mfaSecret) throw new ApiError(400, 'MFA is not enrolled for this user')
 
-    return false
+      const normalizedCode = code.trim().toUpperCase().replace(/\s/g, '')
+
+      // Try TOTP first
+      if (this.verifyTotp(user.mfaSecret, normalizedCode)) return true
+
+      // Try recovery codes
+      const recoveryCodes = user.mfaRecoveryCodes ?? []
+      const codeIndex = recoveryCodes.findIndex((c) => c === normalizedCode)
+      if (codeIndex !== -1) {
+        await prisma.user.update({
+          where: { id: userId },
+          data: { mfaRecoveryCodes: recoveryCodes.filter((_, i) => i !== codeIndex) },
+        })
+        return true
+      }
+
+      return false
+    })
   }
 
   /**
@@ -124,16 +181,18 @@ export class MfaService {
    * Requires the user to already have mfaSecret set (from enroll).
    */
   async enable(userId: string): Promise<void> {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, mfaSecret: true, mfaEnabled: true },
-    })
-    if (!user || !user.mfaSecret) throw new ApiError(400, 'MFA is not enrolled for this user')
-    if (user.mfaEnabled) throw new ApiError(400, 'MFA is already enabled')
+    return asAccount(userId, async () => {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, mfaSecret: true, mfaEnabled: true },
+      })
+      if (!user || !user.mfaSecret) throw new ApiError(400, 'MFA is not enrolled for this user')
+      if (user.mfaEnabled) throw new ApiError(400, 'MFA is already enabled')
 
-    await prisma.user.update({
-      where: { id: userId },
-      data: { mfaEnabled: true },
+      await prisma.user.update({
+        where: { id: userId },
+        data: { mfaEnabled: true },
+      })
     })
   }
 
@@ -141,9 +200,11 @@ export class MfaService {
    * Disable MFA for a user.
    */
   async disable(userId: string): Promise<void> {
-    await prisma.user.update({
-      where: { id: userId },
-      data: { mfaEnabled: false, mfaSecret: null, mfaRecoveryCodes: [] },
+    return asAccount(userId, async () => {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { mfaEnabled: false, mfaSecret: null, mfaRecoveryCodes: [] },
+      })
     })
   }
 
@@ -151,11 +212,13 @@ export class MfaService {
    * Check whether MFA is enabled for a user.
    */
   async isEnabled(userId: string): Promise<boolean> {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { mfaEnabled: true },
+    return asAccount(userId, async () => {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { mfaEnabled: true },
+      })
+      return user?.mfaEnabled ?? false
     })
-    return user?.mfaEnabled ?? false
   }
 
   /**
@@ -183,26 +246,7 @@ export class MfaService {
   }
 
   private generateTotp(secret: string, counter: number): string {
-    const key = decodeBase32(secret)
-    const counterBuffer = Buffer.alloc(8)
-    for (let i = 7; i >= 0; i--) {
-      counterBuffer[i] = counter & 0xff
-      counter = counter >> 8
-    }
-
-    const hmac = createHash('sha1')
-      .update(Buffer.concat([key, counterBuffer]))
-      .digest()
-
-    const offset = hmac[hmac.length - 1] & 0x0f
-    const binary =
-      ((hmac[offset] & 0x7f) << 24) |
-      ((hmac[offset + 1] & 0xff) << 16) |
-      ((hmac[offset + 2] & 0xff) << 8) |
-      (hmac[offset + 3] & 0xff)
-
-    const otp = (binary % 1000000).toString().padStart(6, '0')
-    return otp
+    return hotpAt(secret, counter, 6)
   }
 }
 

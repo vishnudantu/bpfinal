@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { withApiHandler } from '@/lib/api'
-import { hasPermission } from '@/lib/auth'
+import { withApiHandler } from '@/lib/api-server'
+import { hasPermission } from '@/lib/auth-server'
 import { prisma } from '@/lib/prisma'
 
 interface Context { params: Promise<{ id: string }> }

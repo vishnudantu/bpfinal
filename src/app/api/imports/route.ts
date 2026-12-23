@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { ApiError, parseQueryParams, withApiHandler } from '@/lib/api'
-import { hasPermission } from '@/lib/auth'
+import { ApiError, parseQueryParams, withApiHandler } from '@/lib/api-server'
+import { hasPermission } from '@/lib/auth-server'
 import { prisma } from '@/lib/prisma'
 import { paginationQuerySchema } from '@/lib/validation'
 import { runImport } from '@/lib/import/job-importer'
 import { IMPORT_TYPES, MAX_IMPORT_FILE_SIZE, parseImportFile, type ImportType } from '@/lib/import/parser'
+import { recordAudit } from '@/lib/audit'
+import { ownedByTenant, allOwnedByTenant } from '@/lib/tenant-context'
 
 const listSchema = paginationQuerySchema.extend({ type: z.enum(IMPORT_TYPES as [ImportType, ...ImportType[]]).optional() }).strict()
 const importPermissions: Record<ImportType, string> = {
@@ -47,22 +49,22 @@ export const POST = withApiHandler(async (request, session) => {
   const job = await prisma.$transaction(async (tx) => {
     const result = await runImport(type.data, rows, { tx, userId: session.userId, roles: session.roles })
     const now = new Date()
-    const created = await tx.importJob.create({ data: {
+    const created = await tx.importJob.create({ data: ownedByTenant({
       jobNumber, importType: type.data, fileName, fileSize: file.size, storagePath: '', status: result.status,
       totalRows: result.totalRows, validRows: result.validRows, invalidRows: result.invalidRows,
       duplicateRows: result.duplicateRows, importedRows: result.importedRows, errorSummary: result.errorSummary,
       createdById: session.userId, startedAt: now, completedAt: now,
-    } })
-    await tx.importRow.createMany({ data: result.rows.map((row) => ({
+    }) })
+    await tx.importRow.createMany({ data: allOwnedByTenant(result.rows.map((row) => ({
       importJobId: created.id, rowNumber: row.rowNumber, rawData: JSON.stringify(row.data),
       mappedData: row.entityId ? JSON.stringify({ entityType: row.entityType, entityId: row.entityId }) : null,
       status: row.status, errors: row.errors,
-    })) })
-    await tx.auditEvent.create({ data: {
+    }))) })
+    await recordAudit(tx, {
       userId: session.userId, entityType: 'IMPORT_JOB', entityId: created.id, action: 'BULK_IMPORT',
       newValues: JSON.stringify({ jobNumber, importType: type.data, totalRows: result.totalRows, importedRows: result.importedRows, status: result.status }),
       changedFields: ['jobNumber', 'importType', 'totalRows', 'importedRows', 'status'],
-    } })
+    })
     return created
   })
   return NextResponse.json({ success: true, job }, { status: 201 })

@@ -30,7 +30,7 @@ interface AuditEvent {
 }
 
 export default function AuditPage() {
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const [events, setEvents] = React.useState<AuditEvent[]>([])
   const [total, setTotal] = React.useState(0)
   const [search, setSearch] = React.useState("")
@@ -40,8 +40,8 @@ export default function AuditPage() {
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState("")
   const [attempt, setAttempt] = React.useState(0)
-  const canRead = Boolean(user?.permissions.includes("audit:read"))
-  const canExport = Boolean(user?.permissions.includes("audit:export"))
+  const canRead = Boolean(session?.permissions.includes("audit:read"))
+  const canExport = Boolean(session?.permissions.includes("audit:export"))
   const [exporting, setExporting] = React.useState(false)
   const [exportError, setExportError] = React.useState("")
 

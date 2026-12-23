@@ -3,28 +3,62 @@ import { expect, test, type Page } from '@playwright/test'
 import { PrismaClient } from '@prisma/client'
 import { Workbook } from 'exceljs'
 import bcrypt from 'bcryptjs'
+import { ownedByTenant, runWithTenantScope } from '../../src/lib/tenant-context'
+import { tenantIsolationExtension } from '../../src/lib/tenant-prisma'
 
-const prisma = new PrismaClient()
+// The application's own tenant enforcement, so fixture rows are confined and stamped exactly
+// as the application confines and stamps the rows a signed-in tenant user creates.
+const base = new PrismaClient()
+const prisma: PrismaClient = base.$extends(tenantIsolationExtension()) as unknown as PrismaClient
+let tenantId: string
+let officerId: string
 const email = 'browser-tester@example.test'
 const password = process.env.ACA_E2E_PASSWORD!
-let officerId: string
+
+/** The test's own database work, in the tenant's scope. */
+async function inTenant<T>(work: () => Promise<T>): Promise<T> {
+  // The work is awaited INSIDE the scope: a Prisma promise handed straight back out would only
+  // start once the scope had ended, and the extension would refuse it as unscoped.
+  return runWithTenantScope({ kind: 'tenant', tenantId }, async () => work())
+}
+
+/** The test's own database work, as the platform does it: tenants and role definitions. */
+async function asPlatform<T>(work: () => Promise<T>): Promise<T> {
+  return runWithTenantScope({ kind: 'platform' }, async () => work())
+}
 
 test.beforeAll(async () => {
+  // One tenant for the whole run, named by the runner. Its label is the hostname the browser
+  // signs in on, so the tester is a tenant user signing in on their own tenant's subdomain.
+  const tenantLabel = process.env.ACA_E2E_TENANT
+  if (!tenantLabel || !/^[0-9a-f]{8}$/.test(tenantLabel)) throw new Error('Run npm run test:e2e: it names the test tenant')
+  // Upserts, not creates: Playwright restarts a worker after a failure and runs this hook again
+  // in the same database, and the rows below carry unique keys.
+  const tenant = await asPlatform(() => prisma.tenant.upsert({
+    where: { slug: tenantLabel },
+    update: {},
+    create: { name: 'Browser test ' + tenantLabel, slug: tenantLabel, domain: tenantLabel, branding: {} },
+  }))
+  tenantId = tenant.id
+
   const permissions = [
     'matches:read', 'requests:read', 'requests:write', 'approvals:read', 'approvals:decide',
     'allocations:read', 'allocations:confirm', 'distribution:read', 'distribution:issue',
     'inventory:read', 'quotas:read', 'quotas:write', 'reports:read', 'reports:export', 'users:read', 'users:write', 'users:assign_roles',
   ]
-  const role = await prisma.role.upsert({ where: { name: 'BROWSER_TESTER' }, update: {}, create: {
+  const role = await asPlatform(() => prisma.role.upsert({ where: { name: 'BROWSER_TESTER' }, update: {}, create: {
     name: 'BROWSER_TESTER', displayName: 'Browser tester',
     permissions: { create: permissions.map((key) => ({
       permission: { create: { key, displayName: key, category: 'Browser tests' } },
     })) },
-  } })
-  const user = await prisma.user.upsert({ where: { email }, update: {}, create: {
-    email, fullName: 'Browser tester', passwordHash: await bcrypt.hash(password, 10),
+  } }))
+  // The tester is a user of the tenant. The account and its role grant are written as the
+  // platform would write them; the tenant is stated, so the user belongs to this tenant only.
+  const passwordHash = await bcrypt.hash(password, 10)
+  const user = await asPlatform(() => prisma.user.upsert({ where: { email }, update: {}, create: {
+    email, fullName: 'Browser tester', passwordHash, tenantId,
     roleAssignments: { create: { roleId: role.id, scope: 'GLOBAL' } },
-  } })
+  } }))
   officerId = user.id
 })
 
@@ -33,10 +67,10 @@ test.afterAll(async () => { await prisma.$disconnect() })
 const shortLaptopTest = 'Edit inventory pool stays usable on a short laptop screen'
 test.beforeEach(async ({ page }, testInfo) => {
   if (testInfo.title === shortLaptopTest) {
-    const role = await prisma.role.findUniqueOrThrow({ where: { name: 'BROWSER_TESTER' } })
-    await prisma.role.update({ where: { id: role.id }, data: { permissions: { create: {
+    const role = await asPlatform(() => prisma.role.findUniqueOrThrow({ where: { name: 'BROWSER_TESTER' } }))
+    await asPlatform(() => prisma.role.update({ where: { id: role.id }, data: { permissions: { create: {
       permission: { create: { key: 'inventory:adjust', displayName: 'Adjust inventory', category: 'Browser tests' } },
-    } } } })
+    } } } }))
   }
   await page.goto('/login')
   await page.getByLabel('Email').fill(email)
@@ -47,26 +81,34 @@ test.beforeEach(async ({ page }, testInfo) => {
 
 async function createFixture(stock = 10, approverId = officerId) {
   const key = randomUUID()
-  const match = await prisma.match.create({ data: {
-    title: 'Test match ' + key, format: 'T20', matchDate: new Date(Date.now() + 86_400_000), startTime: '10:00',
-    venue: { create: { name: 'Test venue ' + key, shortName: 'Test', city: 'Test', state: 'Test' } },
-  } })
-  const category = await prisma.ticketCategory.create({ data: { matchId: match.id, name: 'suite-5', displayName: 'Suite-5' } })
-  const quota = await prisma.quotaPool.create({ data: {
+  // Each record is created on its own and linked by id, as the application creates them. With
+  // tenant-scoped relations a parent cannot both state its tenant and nest the record it points
+  // to: the database checks that a row and the row it references share one tenant. A nested
+  // child states no tenant at all: it derives it from its parent through the composite key.
+  const venue = await inTenant(() => prisma.venue.create({ data: ownedByTenant({
+    name: 'Test venue ' + key, shortName: 'Test', city: 'Test', state: 'Test',
+  }) }))
+  const match = await inTenant(() => prisma.match.create({ data: ownedByTenant({
+    title: 'Test match ' + key, format: 'T20', matchDate: new Date(Date.now() + 86_400_000), startTime: '10:00', venueId: venue.id,
+  }) }))
+  const category = await inTenant(() => prisma.ticketCategory.create({ data: ownedByTenant({ matchId: match.id, name: 'suite-5', displayName: 'Suite-5' }) }))
+  const quota = await inTenant(() => prisma.quotaPool.create({ data: ownedByTenant({
     matchId: match.id, name: 'test-quota', displayName: 'Test quota', totalAllocation: 10,
     quotaAllocations: { create: { ticketCategoryId: category.id, allocatedQuantity: 10 } },
-  } })
-  const requester = await prisma.requester.create({ data: {
-    fullName: 'Synthetic requester ' + key, mobileNumber: '+919000000001', requesterCategory: 'OTHER',
-    organisation: { create: { name: 'Test organisation ' + key, category: 'OTHER', quotaPoolId: quota.id } },
-  } })
-  const pool = await prisma.inventoryPool.create({ data: {
+  }) }))
+  const organisation = await inTenant(() => prisma.organisation.create({ data: ownedByTenant({
+    name: 'Test organisation ' + key, category: 'OTHER', quotaPoolId: quota.id,
+  }) }))
+  const requester = await inTenant(() => prisma.requester.create({ data: ownedByTenant({
+    fullName: 'Synthetic requester ' + key, mobileNumber: '+919000000001', requesterCategory: 'OTHER', organisationId: organisation.id,
+  }) }))
+  const pool = await inTenant(() => prisma.inventoryPool.create({ data: ownedByTenant({
     matchId: match.id, ticketCategoryId: category.id, standName: 'Suite-5', totalQuantity: stock, availableQuantity: stock,
-  } })
-  await prisma.approvalWorkflow.create({ data: {
+  }) }))
+  await inTenant(() => prisma.approvalWorkflow.create({ data: ownedByTenant({
     matchId: match.id, name: 'Test workflow', isDefault: true,
     steps: { create: { stepOrder: 1, name: 'Final approval', approverUserId: approverId } },
-  } })
+  }) }))
   return { match, category, quota, requester, pool }
 }
 
@@ -84,7 +126,7 @@ async function submitRequest(page: Page, fixture: Fixture, quantity = 5, explici
   await page.getByRole('button', { name: 'Submit request' }).click()
   await expect(page).toHaveURL(/\/requests\/(?!new)[^/?]+$/)
   const id = new URL(page.url()).pathname.split('/').pop()!
-  return prisma.request.findUniqueOrThrow({ where: { id } })
+  return inTenant(() => prisma.request.findUniqueOrThrow({ where: { id } }))
 }
 
 async function decide(page: Page, requestNumber: string, requestedQuantity = 5) {
@@ -96,31 +138,36 @@ async function decide(page: Page, requestNumber: string, requestedQuantity = 5) 
   await expect(quantity).toHaveValue(String(requestedQuantity))
   await expect(quantity).not.toBeEditable()
   await dialog.getByLabel(/^Remarks\b/).fill('Verified by the browser test')
-  await dialog.getByRole('button', { name: 'Approve request', exact: true }).click()
+  // The dialog scrolls inside itself (max-h-[90vh] overflow-y-auto); on a 720px-high viewport the
+  // footer sits below the fold, so bring it into the dialog's scroll port before clicking, as the
+  // short-laptop scenario below does for its own save button.
+  const confirm = dialog.getByRole('button', { name: 'Approve request', exact: true })
+  await confirm.scrollIntoViewIfNeeded()
+  await confirm.click()
   return dialog
 }
 
 async function approve(page: Page, request: Awaited<ReturnType<typeof submitRequest>>) {
   const dialog = await decide(page, request.requestNumber, request.totalRequested)
   await expect(dialog).toBeHidden()
-  return prisma.allocation.findFirstOrThrow({ where: { requestId: request.id }, include: { items: true } })
+  return inTenant(() => prisma.allocation.findFirstOrThrow({ where: { requestId: request.id }, include: { items: true } }))
 }
 
 async function expectBalances(fixture: Fixture, available: number, allocated: number, issued: number, consumed: number) {
-  expect(await prisma.inventoryPool.findUniqueOrThrow({ where: { id: fixture.pool.id } })).toMatchObject({
+  expect(await inTenant(() => prisma.inventoryPool.findUniqueOrThrow({ where: { id: fixture.pool.id } }))).toMatchObject({
     availableQuantity: available, allocatedQuantity: allocated, issuedQuantity: issued,
   })
-  expect(await prisma.quotaPool.findUniqueOrThrow({ where: { id: fixture.quota.id } })).toMatchObject({ consumedQuantity: consumed })
-  expect(await prisma.quotaAllocation.findUniqueOrThrow({ where: { quotaPoolId_ticketCategoryId: {
+  expect(await inTenant(() => prisma.quotaPool.findUniqueOrThrow({ where: { id: fixture.quota.id } }))).toMatchObject({ consumedQuantity: consumed })
+  expect(await inTenant(() => prisma.quotaAllocation.findUniqueOrThrow({ where: { quotaPoolId_ticketCategoryId: {
     quotaPoolId: fixture.quota.id, ticketCategoryId: fixture.category.id,
-  } } })).toMatchObject({ consumedQuantity: consumed })
+  } } }))).toMatchObject({ consumedQuantity: consumed })
 }
 
 test('submitting a request leaves inventory and quota available', async ({ page }) => {
   const fixture = await createFixture()
   const request = await submitRequest(page, fixture)
   expect(request).toMatchObject({ status: 'UNDER_REVIEW', totalRequested: 5, totalAllocated: 0 })
-  expect(await prisma.allocation.count({ where: { requestId: request.id } })).toBe(0)
+  expect(await inTenant(() => prisma.allocation.count({ where: { requestId: request.id } }))).toBe(0)
   await expectBalances(fixture, 10, 0, 0, 0)
 })
 
@@ -129,7 +176,7 @@ test('final approval creates a confirmed allocation and consumes stock and quota
   const request = await submitRequest(page, fixture)
   const allocation = await approve(page, request)
   expect(allocation).toMatchObject({ status: 'CONFIRMED', totalQuantity: 5 })
-  expect(await prisma.request.findUniqueOrThrow({ where: { id: request.id } })).toMatchObject({
+  expect(await inTenant(() => prisma.request.findUniqueOrThrow({ where: { id: request.id } }))).toMatchObject({
     status: 'APPROVED', fulfilmentStatus: 'ALLOCATED', totalApproved: 5, totalAllocated: 5,
   })
   await page.goto('/allocations')
@@ -150,9 +197,9 @@ test('partial issuance leaves available stock and quota unchanged', async ({ pag
   await dialog.getByLabel('Recipient name').fill('Synthetic collector')
   await dialog.getByRole('button', { name: 'Issue tickets' }).click()
   await expect(dialog).toBeHidden()
-  const issuance = await prisma.ticketIssuance.findFirstOrThrow({ where: { allocationItemId: allocation.items[0].id } })
+  const issuance = await inTenant(() => prisma.ticketIssuance.findFirstOrThrow({ where: { allocationItemId: allocation.items[0].id } }))
   expect(issuance.quantity).toBe(2)
-  expect(await prisma.request.findUniqueOrThrow({ where: { id: request.id } })).toMatchObject({
+  expect(await inTenant(() => prisma.request.findUniqueOrThrow({ where: { id: request.id } }))).toMatchObject({
     totalIssued: 2, fulfilmentStatus: 'PARTIALLY_ISSUED',
   })
   await expectBalances(fixture, 5, 5, 2, 5)
@@ -195,7 +242,7 @@ test('cancelling an unissued allocation releases inventory and quota', async ({ 
   await dialog.getByRole('button', { name: 'Cancel allocation' }).click()
   await expect(dialog).toBeHidden()
   await expect(article.getByText('Cancelled', { exact: true })).toBeVisible()
-  expect(await prisma.request.findUniqueOrThrow({ where: { id: request.id } })).toMatchObject({
+  expect(await inTenant(() => prisma.request.findUniqueOrThrow({ where: { id: request.id } }))).toMatchObject({
     status: 'CANCELLED', totalAllocated: 0,
   })
   await expectBalances(fixture, 10, 0, 0, 0)
@@ -206,17 +253,17 @@ test('insufficient stock is shown in the approval dialog without committing anyt
   const request = await submitRequest(page, fixture)
   const dialog = await decide(page, request.requestNumber)
   await expect(dialog.getByText(/shortage 3/i)).toBeVisible()
-  expect(await prisma.request.findUniqueOrThrow({ where: { id: request.id } })).toMatchObject({
+  expect(await inTenant(() => prisma.request.findUniqueOrThrow({ where: { id: request.id } }))).toMatchObject({
     status: 'UNDER_REVIEW', totalApproved: 0, totalAllocated: 0,
   })
-  expect(await prisma.allocation.count({ where: { requestId: request.id } })).toBe(0)
+  expect(await inTenant(() => prisma.allocation.count({ where: { requestId: request.id } }))).toBe(0)
   await expectBalances(fixture, 2, 0, 0, 0)
 })
 
 
 test('revises a complimentary request to purchase before approving 25 eligible tickets', async ({ page }) => {
   const fixture = await createFixture(25)
-  await prisma.inventoryPool.update({ where: { id: fixture.pool.id }, data: { ticketPurpose: 'PURCHASE' } })
+  await inTenant(() => prisma.inventoryPool.update({ where: { id: fixture.pool.id }, data: { ticketPurpose: 'PURCHASE' } }))
   const original = await submitRequest(page, fixture, 2, 'COMPLIMENTARY')
   await page.goto('/approvals')
   await page.getByLabel('Filter approval steps on this page').fill(original.requestNumber)
@@ -234,7 +281,7 @@ test('revises a complimentary request to purchase before approving 25 eligible t
   await dialog.getByLabel(/^Revision reason/).fill('Confirmed purchase quantity')
   await dialog.getByRole('button', { name: 'Save revision' }).click()
   await expect(dialog).toBeHidden()
-  const revised = await prisma.request.findUniqueOrThrow({ where: { id: original.id } })
+  const revised = await inTenant(() => prisma.request.findUniqueOrThrow({ where: { id: original.id } }))
   expect(revised).toMatchObject({ totalRequested: 25, preferredType: 'PURCHASE', totalApproved: 0 })
   await expectBalances(fixture, 25, 0, 0, 0)
   await approve(page, revised)
@@ -283,7 +330,7 @@ test('revises a complimentary request to purchase before approving 25 eligible t
 
 test('Suite-5 purchase inventory supplies the request type through final approval', async ({ page }) => {
   const fixture = await createFixture(25)
-  await prisma.inventoryPool.update({ where: { id: fixture.pool.id }, data: { ticketPurpose: 'PURCHASE' } })
+  await inTenant(() => prisma.inventoryPool.update({ where: { id: fixture.pool.id }, data: { ticketPurpose: 'PURCHASE' } }))
   const request = await submitRequest(page, fixture, 25)
   expect(request.preferredType).toBe('PURCHASE')
   await approve(page, request)
@@ -295,15 +342,15 @@ test('Mixed inventory keeps purchase and complimentary balances through issuance
   test.setTimeout(180_000)
   const fixture = await createFixture(10)
   // Independent applicants draw on the same pool and organisation quota.
-  const applicant = (label: string, mobileNumber: string) => prisma.requester.create({ data: {
+  const applicant = (label: string, mobileNumber: string) => inTenant(() => prisma.requester.create({ data: ownedByTenant({
     fullName: label + ' ' + randomUUID(), requesterCategory: 'OTHER',
     mobileNumber, organisationId: fixture.requester.organisationId,
-  } })
+  }) }))
   const complimentaryApplicant = await applicant('Complimentary applicant', '+919000000002')
   const overflowApplicant = await applicant('Overflow applicant', '+919000000003')
-  await prisma.inventoryPool.update({ where: { id: fixture.pool.id }, data: {
+  await inTenant(() => prisma.inventoryPool.update({ where: { id: fixture.pool.id }, data: {
     ticketPurpose: 'MIXED', complimentaryQuantity: 4, purchaseQuantity: 6,
-  } })
+  } }))
   for (const [type, quantity] of [['PURCHASE', 6], ['COMPLIMENTARY', 3]] as const) {
     const requester = type === 'PURCHASE' ? fixture.requester : complimentaryApplicant
     const request = await submitRequest(page, { ...fixture, requester }, quantity, type)
@@ -335,7 +382,7 @@ test('Mixed inventory keeps purchase and complimentary balances through issuance
 test('GOD Mode checkbox grants only the selected user full and partial approval without notes', async ({ page, browser, baseURL }) => {
   test.setTimeout(180_000)
   const designatedEmail = randomUUID() + '@example.test'
-  const role = await prisma.role.findUniqueOrThrow({ where: { name: 'BROWSER_TESTER' } })
+  const role = await asPlatform(() => prisma.role.findUniqueOrThrow({ where: { name: 'BROWSER_TESTER' } }))
   await page.goto('/admin/users')
   await page.getByRole('button', { name: 'New user' }).click()
   const create = page.getByRole('dialog', { name: 'Create user' })
@@ -348,7 +395,7 @@ test('GOD Mode checkbox grants only the selected user full and partial approval 
   await checkbox.check()
   await create.getByRole('button', { name: 'Create user' }).click()
   await expect(create).toBeHidden()
-  const designated = await prisma.user.findUniqueOrThrow({ where: { email: designatedEmail } })
+  const designated = await inTenant(() => prisma.user.findUniqueOrThrow({ where: { email: designatedEmail } }))
 
   const context = await browser.newContext({ baseURL })
   try {
@@ -372,7 +419,7 @@ test('GOD Mode checkbox grants only the selected user full and partial approval 
         await partial.getByRole('button', { name: 'Record partial approval' }).click()
         await expect(partial).toBeHidden()
       }
-      await expect.poll(() => prisma.approvalDecision.count({ where: { requestId: request.id, decidedById: designated.id, approvedQty: quantity, remarks: '', confidentialRemarks: null } })).toBe(1)
+      await expect.poll(() => inTenant(() => prisma.approvalDecision.count({ where: { requestId: request.id, decidedById: designated.id, approvedQty: quantity, remarks: '', confidentialRemarks: null } }))).toBe(1)
       await expectBalances(fixture, 10 - quantity, quantity, 0, quantity)
     }
 
@@ -382,8 +429,8 @@ test('GOD Mode checkbox grants only the selected user full and partial approval 
     await page.getByLabel('Filter approval steps on this page').fill(ordinary.requestNumber)
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: /Approve full/ })).toHaveCount(0)
-    const step = await prisma.approvalStep.findFirstOrThrow({ where: { requestId: ordinary.id } })
-    const item = await prisma.requestItem.findFirstOrThrow({ where: { requestId: ordinary.id } })
+    const step = await inTenant(() => prisma.approvalStep.findFirstOrThrow({ where: { requestId: ordinary.id } }))
+    const item = await inTenant(() => prisma.requestItem.findFirstOrThrow({ where: { requestId: ordinary.id } }))
     for (const action of ['APPROVE', 'PARTIAL']) {
       const response = await page.request.post('/api/approvals', { data: {
         stepId: step.id, action, requestVersion: ordinary.version,
@@ -399,10 +446,10 @@ test('GOD Mode checkbox grants only the selected user full and partial approval 
 
 test('C Stand shows its partial Mixed split across Inventory, Quotas and Reports', async ({ page }) => {
   const fixture = await createFixture(1706)
-  await prisma.ticketCategory.update({ where: { id: fixture.category.id }, data: { displayName: 'C Stand' } })
-  await prisma.inventoryPool.update({ where: { id: fixture.pool.id }, data: {
+  await inTenant(() => prisma.ticketCategory.update({ where: { id: fixture.category.id }, data: { displayName: 'C Stand' } }))
+  await inTenant(() => prisma.inventoryPool.update({ where: { id: fixture.pool.id }, data: {
     standName: 'C Stand', ticketPurpose: 'MIXED', complimentaryQuantity: 500, purchaseQuantity: 1187,
-  } })
+  } }))
   await page.goto('/inventory')
   const pool = page.getByRole('row').filter({ hasText: fixture.match.title })
   await expect(pool).toContainText('500 Complimentary / 1,187 Purchase / 19 unclassified')
@@ -421,7 +468,7 @@ test('C Stand shows its partial Mixed split across Inventory, Quotas and Reports
 
 test(shortLaptopTest, async ({ page }) => {
   const fixture = await createFixture(28)
-  await prisma.inventoryPool.update({ where: { id: fixture.pool.id }, data: { standName: 'Suite-18' } })
+  await inTenant(() => prisma.inventoryPool.update({ where: { id: fixture.pool.id }, data: { standName: 'Suite-18' } }))
   await page.setViewportSize({ width: 1280, height: 600 })
   await page.goto('/inventory')
   await page.getByRole('button', { name: 'Edit inventory Suite-18', exact: true }).click()
@@ -434,17 +481,17 @@ test(shortLaptopTest, async ({ page }) => {
   await expect(save).toBeInViewport({ ratio: 1 })
   await save.click()
   await expect(dialog).toBeHidden()
-  expect((await prisma.inventoryPool.findUniqueOrThrow({ where: { id: fixture.pool.id } })).notes).toBe('Short laptop viewport verified')
+  expect((await inTenant(() => prisma.inventoryPool.findUniqueOrThrow({ where: { id: fixture.pool.id } }))).notes).toBe('Short laptop viewport verified')
 })
 
 test('ACA Admin Obligations saves a valid edit and explains an over-capacity edit', async ({ page }) => {
   const { match, category, quota } = await createFixture(40)
-  await prisma.quotaPool.update({ where: { id: quota.id }, data: { displayName: 'ACA Admin Obligations' } })
-  await prisma.ticketCategory.update({ where: { id: category.id }, data: { displayName: 'A Stand' } })
-  await prisma.quotaPool.create({ data: {
+  await inTenant(() => prisma.quotaPool.update({ where: { id: quota.id }, data: { displayName: 'ACA Admin Obligations' } }))
+  await inTenant(() => prisma.ticketCategory.update({ where: { id: category.id }, data: { displayName: 'A Stand' } }))
+  await inTenant(() => prisma.quotaPool.create({ data: ownedByTenant({
     matchId: match.id, name: 'other', displayName: 'Other pool', totalAllocation: 6,
     quotaAllocations: { create: { ticketCategoryId: category.id, allocatedQuantity: 6 } },
-  } })
+  }) }))
   await page.goto('/quotas')
   const edit = page.getByRole('button', { name: 'Edit quota ACA Admin Obligations', exact: true })
   const dialog = page.getByRole('dialog', { name: 'Edit quota pool' })
@@ -472,7 +519,7 @@ test('allocation lookup searches suite, box and requester and exports the filter
   test.setTimeout(240_000)
   const first = await createFixture()
   const second = await createFixture()
-  await prisma.inventoryPool.update({ where: { id: second.pool.id }, data: { standName: 'Hospitality Box 9' } })
+  await inTenant(() => prisma.inventoryPool.update({ where: { id: second.pool.id }, data: { standName: 'Hospitality Box 9' } }))
   const request = await submitRequest(page, first)
   await approve(page, request)
   const boxRequest = await submitRequest(page, second)
@@ -520,7 +567,7 @@ test('suite, box and lounge dropdowns show the allocated requester and export ma
     const quantity = index + 2
     const request = await submitRequest(page, fixture, quantity)
     await approve(page, request)
-    await prisma.ticketCategory.update({ where: { id: fixture.category.id }, data: { displayName: category } })
+    await inTenant(() => prisma.ticketCategory.update({ where: { id: fixture.category.id }, data: { displayName: category } }))
     cases.push({ category, quantity, matchId: fixture.match.id, requester: fixture.requester.fullName, request: request.requestNumber })
   }
 

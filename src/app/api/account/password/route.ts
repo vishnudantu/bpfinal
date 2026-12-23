@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
-import { hashPassword, verifyPassword } from '@/lib/auth'
-import { ApiError, withApiHandler } from '@/lib/api'
+import { hashPassword, verifyPassword } from '@/lib/auth-server'
+import { ApiError, withApiHandler } from '@/lib/api-server'
 import { SESSION_COOKIE_NAME } from '@/lib/auth-core'
 import { passwordRateLimiter } from '@/lib/auth-security'
 import { passwordChangeSchema } from '@/lib/account'
+import { recordAudit } from '@/lib/audit'
 
 export const POST = withApiHandler(async (request: NextRequest, session) => {
   const input = passwordChangeSchema.parse(await request.json())
@@ -30,10 +31,10 @@ export const POST = withApiHandler(async (request: NextRequest, session) => {
   await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id: user.id }, data: { passwordHash } })
     await tx.sessionToken.deleteMany({ where: { userId: user.id } })
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, entityType: 'USER', entityId: user.id, action: 'PASSWORD_CHANGE',
       changedFields: ['password'],
-    } })
+    })
   })
   const cookieStore = await cookies()
   cookieStore.delete(SESSION_COOKIE_NAME)

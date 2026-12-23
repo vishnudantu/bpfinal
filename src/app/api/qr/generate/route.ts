@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { hasPermission } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
 import { buildQrPayload, qrToDataUrl } from '@/lib/qr'
 
 const generateSchema = z.object({

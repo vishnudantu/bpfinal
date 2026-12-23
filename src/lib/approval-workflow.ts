@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client'
+import { ownedByTenant } from './tenant-context'
 
 type Transaction = Prisma.TransactionClient
 
@@ -46,13 +47,15 @@ export async function ensureApprovalWorkflow(
   }
 
   const workflow = await tx.approvalWorkflow.create({
-    data: {
+    data: ownedByTenant({
       matchId,
       name: 'Standard Approval',
       description: 'Default approval workflow created automatically for this match.',
       isDefault: true,
       isActive: true,
-      steps: { create: {
+      // A nested create derives its tenant from the parent through the composite foreign key;
+      // the child must not be given one.
+      steps: { create: [{
         stepOrder: 1,
         name: 'Approval review',
         description: 'Review and decide the ticket request.',
@@ -62,8 +65,8 @@ export async function ensureApprovalWorkflow(
         allowReturnForClarification: true,
         allowEscalation: true,
         timeoutHours: 48,
-      } },
-    },
+      }] },
+    }),
     include: workflowWithSteps,
   })
   return workflow

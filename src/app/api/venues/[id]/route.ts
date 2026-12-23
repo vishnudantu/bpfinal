@@ -1,8 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { hasPermission, hasRole } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission, hasRole } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
+import { recordAudit } from '@/lib/audit'
+import { requireTenantScope } from '@/lib/tenant-context'
 
 interface Context { params: Promise<{ id: string }> }
 const venueUpdateSchema = z.object({
@@ -22,11 +24,11 @@ export const PATCH = withApiHandler<Context>(async (request, session, context) =
   if (!current) return NextResponse.json({ error: 'Venue not found' }, { status: 404 })
   const venue = await prisma.$transaction(async (tx) => {
     const updated = await tx.venue.update({ where: { id }, data })
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, entityType: 'VENUE', entityId: id, action: 'UPDATE',
       oldValues: JSON.stringify({ name: current.name, capacity: current.capacity }),
       newValues: JSON.stringify({ name: updated.name, capacity: updated.capacity }), changedFields: Object.keys(data),
-    } })
+    })
     return updated
   })
   return NextResponse.json({ success: true, venue })
@@ -35,6 +37,9 @@ export const PATCH = withApiHandler<Context>(async (request, session, context) =
 export const DELETE = withApiHandler<Context>(async (_request, session, context) => {
   if (!context) return NextResponse.json({ error: 'Venue ID required' }, { status: 400 })
   if (!hasRole(session.roles, 'SUPER_ADMIN')) return NextResponse.json({ error: 'Only a super administrator can delete records' }, { status: 403 })
+  // Deleting a tenant's records is tenant administration. It is refused in the platform
+  // scope, where it would reach every tenant's rows and an id could name any tenant's record.
+  requireTenantScope()
   const id = z.string().min(1).max(100).parse((await context.params).id)
   const current = await prisma.venue.findUnique({ where: { id }, select: { id: true, name: true } })
   if (!current) return NextResponse.json({ error: 'Venue not found' }, { status: 404 })
@@ -44,10 +49,10 @@ export const DELETE = withApiHandler<Context>(async (_request, session, context)
   }
   await prisma.$transaction(async (tx) => {
     await tx.venue.delete({ where: { id } })
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, entityType: 'VENUE', entityId: id, action: 'DELETE',
       oldValues: JSON.stringify(current), changedFields: ['id', 'name'],
-    } })
+    })
   })
   return NextResponse.json({ success: true })
 })

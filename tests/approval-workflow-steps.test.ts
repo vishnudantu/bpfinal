@@ -1,3 +1,4 @@
+import { runInSessionScope } from '../src/lib/tenant-context'
 import { NextRequest } from 'next/server'
 import type { SessionPayload } from '../src/lib/auth-core'
 
@@ -17,20 +18,20 @@ const prismaMock = {
 jest.mock('../src/lib/prisma', () => ({ prisma: prismaMock }))
 
 const getSessionMock = jest.fn<Promise<SessionPayload | null>, []>()
-jest.mock('../src/lib/auth', () => ({
-  ...jest.requireActual('../src/lib/auth'),
-  getSession: getSessionMock,
+jest.mock('../src/lib/auth-server', () => ({
+  ...jest.requireActual('../src/lib/auth-server'),
+  getSession: getSessionMock, withSessionScope: (fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => runInSessionScope(session, () => fn(session))), withSessionOr: (fallback: unknown, fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => (session ? runInSessionScope(session, () => fn(session)) : fallback)),
 }))
 
 import { PATCH as patchWorkflow } from '../src/app/api/approval-workflows/[id]/route'
 
 const admin: SessionPayload = {
   userId: 'admin-1', email: 'admin@example.test', fullName: 'Admin',
-  roles: ['SUPER_ADMIN'], permissions: ['approvals:read', 'approvals:configure'],
+  roles: ['SUPER_ADMIN'], permissions: ['approvals:read', 'approvals:configure'], tenantId: 'tenant-1', tenantBranding: null
 }
 const viewer: SessionPayload = {
   userId: 'user-2', email: 'viewer@example.test', fullName: 'Viewer',
-  roles: ['AUDITOR'], permissions: ['approvals:read'],
+  roles: ['AUDITOR'], permissions: ['approvals:read'], tenantId: 'tenant-1', tenantBranding: null
 }
 
 const currentSteps = [

@@ -1,4 +1,6 @@
 import { logger, logSecurityEvent } from './observability'
+import { sendEmail } from './smtp'
+import { BRAND_NAME } from './brand'
 
 export interface EmailPayload {
   to: string
@@ -35,8 +37,9 @@ export class NotificationService {
     }
 
     try {
-      // In production with real SMTP configured (e.g. nodemailer)
-      logger.info({ to: payload.to, subject: payload.subject }, 'Sending email via SMTP')
+      // Use SendGrid SMTP transport
+      await sendEmail(payload.to, payload.subject, payload.html, payload.text || '')
+      logger.info({ to: payload.to, subject: payload.subject }, 'Email sent via SendGrid')
       return true
     } catch (error) {
       logger.error({ error, to: payload.to }, 'Failed to send email')
@@ -120,7 +123,7 @@ export async function sendNotification(payload: {
   if (targetEmail) {
     await notificationService.sendEmail({
       to: targetEmail,
-      subject: payload.subject ?? 'CR Sports Notification',
+      subject: payload.subject ?? `${BRAND_NAME} notification`,
       html: `<p>${msg}</p>`,
       text: msg,
     })

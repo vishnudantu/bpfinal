@@ -1,9 +1,12 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
+import type { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { hasPermission, hasRole } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission, hasRole } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
 import { renumberWorkflowSteps, workflowStepsSchema, type WorkflowStepsInput } from '@/lib/validation'
+import { recordAudit } from '@/lib/audit'
+import { requireTenantScope } from '@/lib/tenant-context'
 
 interface Context { params: Promise<{ id: string }> }
 const idSchema = z.string().trim().min(1).max(200)
@@ -77,20 +80,18 @@ export const PATCH = withApiHandler<Context>(async (request, session, context) =
   const workflow = await prisma.$transaction(async (tx) => {
     if (data.isDefault) await tx.approvalWorkflow.updateMany({ where: { matchId: current.matchId, isDefault: true, id: { not: id } }, data: { isDefault: false } })
     if (replacementSteps) await tx.approvalStepDefinition.deleteMany({ where: { workflowId: id } })
-    const updateData: {
-      name?: string
-      description?: string | null
-      isDefault?: boolean
-      isActive?: boolean
-      steps?: { create: WorkflowStepsInput }
-    } = {}
+    // Typed with Prisma's own input type, so the nested write is checked and the returned
+    // workflow's `steps` below are inferred instead of hand-declared.
+    const updateData: Prisma.ApprovalWorkflowUpdateInput = {}
     if (data.name !== undefined) updateData.name = data.name
     if (data.description !== undefined) updateData.description = data.description
     if (data.isDefault !== undefined) updateData.isDefault = data.isDefault
     if (data.isActive !== undefined) updateData.isActive = data.isActive
+    // A nested create derives its tenant from the parent through the composite foreign key;
+    // the child must not be given one.
     if (replacementSteps) updateData.steps = { create: replacementSteps }
     const updated = await tx.approvalWorkflow.update({ where: { id }, data: updateData, include: { steps: { orderBy: { stepOrder: 'asc' }, include: { approverRole: true } } } })
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, matchId: current.matchId, entityType: 'APPROVAL_WORKFLOW', entityId: id, action: 'UPDATE',
       oldValues: JSON.stringify({
         name: current.name, isDefault: current.isDefault, isActive: current.isActive,
@@ -101,7 +102,7 @@ export const PATCH = withApiHandler<Context>(async (request, session, context) =
         ...(replacementSteps ? { steps: summarizeSteps(updated.steps) } : {}),
       }),
       changedFields: Object.keys(data),
-    } })
+    })
     return updated
   })
   return NextResponse.json({ success: true, workflow })
@@ -110,6 +111,9 @@ export const PATCH = withApiHandler<Context>(async (request, session, context) =
 export const DELETE = withApiHandler<Context>(async (_request, session, context) => {
   if (!context) return NextResponse.json({ error: 'Workflow ID required' }, { status: 400 })
   if (!hasRole(session.roles, 'SUPER_ADMIN')) return NextResponse.json({ error: 'Only a super administrator can delete workflows' }, { status: 403 })
+  // Deleting a tenant's records is tenant administration. It is refused in the platform
+  // scope, where it would reach every tenant's rows and an id could name any tenant's record.
+  requireTenantScope()
   const id = idSchema.parse((await context.params).id)
   const current = await prisma.approvalWorkflow.findUnique({
     where: { id },
@@ -121,10 +125,10 @@ export const DELETE = withApiHandler<Context>(async (_request, session, context)
   }
   await prisma.$transaction(async (tx) => {
     await tx.approvalWorkflow.delete({ where: { id } })
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, matchId: current.matchId, entityType: 'APPROVAL_WORKFLOW', entityId: id, action: 'DELETE',
       oldValues: JSON.stringify({ name: current.name }), changedFields: ['id', 'name'],
-    } })
+    })
   })
   return NextResponse.json({ success: true })
 })

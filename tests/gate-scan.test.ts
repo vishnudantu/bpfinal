@@ -9,6 +9,12 @@ jest.mock('@/lib/prisma', () => ({
 
 import { prisma } from '@/lib/prisma'
 import { verifyAndRecordScan, recordFailedScan, getScanStats, listScans } from '@/lib/gate-scan'
+import { runWithTenantScope } from '@/lib/tenant-context'
+
+/** The scope a gate steward's request always runs in (see api/gate-scan/route.ts). */
+const TENANT = { kind: 'tenant', tenantId: 'tenant-1' } as const
+/** Calls a scan function the way the route does: inside the session's tenant scope. */
+const inTenant = <T>(fn: () => T): T => runWithTenantScope(TENANT, fn)
 
 const mockedPrisma = prisma as unknown as {
   ticketSerial: { findFirst: jest.Mock; findUnique: jest.Mock }
@@ -34,7 +40,7 @@ beforeEach(() => {
 
 describe('verifyAndRecordScan', () => {
   it('accepts a valid issued serial and records the scan', async () => {
-    const result = await verifyAndRecordScan(VALID_PAYLOAD, 'match-1', 'user-1', 'iPhone', 'Gate A')
+    const result = await inTenant(() => verifyAndRecordScan(VALID_PAYLOAD, 'match-1', 'user-1', 'iPhone', 'Gate A'))
 
     expect(result.ok).toBe(true)
     if (result.ok) {
@@ -58,6 +64,8 @@ describe('verifyAndRecordScan', () => {
           deviceInfo: 'iPhone',
           location: 'Gate A',
           rawPayload: VALID_PAYLOAD,
+          // Ownership comes from the session's tenant scope, never from the payload.
+          tenantId: 'tenant-1',
         }),
       }),
     )
@@ -71,14 +79,22 @@ describe('verifyAndRecordScan', () => {
           entityId: 'serial-1',
           action: 'SCAN_VALID',
           severity: 'INFO',
+          tenantId: 'tenant-1',
           newValues: expect.stringContaining('"serialNumber":"S-12345"'),
         }),
       }),
     )
   })
 
+  it('records nothing when no tenant scope has been established', async () => {
+    // No session means no tenant: the write is refused instead of creating an unowned row.
+    await expect(verifyAndRecordScan(VALID_PAYLOAD, 'match-1', 'user-1')).rejects.toThrow(/requires a tenant scope/)
+    expect(mockedPrisma.gateScan.create).not.toHaveBeenCalled()
+    expect(mockedPrisma.auditEvent.create).not.toHaveBeenCalled()
+  })
+
   it('rejects a malformed payload without touching the database', async () => {
-    const result = await verifyAndRecordScan('not-a-qr', 'match-1', 'user-1')
+    const result = await inTenant(() => verifyAndRecordScan('not-a-qr', 'match-1', 'user-1'))
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
@@ -91,7 +107,7 @@ describe('verifyAndRecordScan', () => {
   })
 
   it('rejects a payload from a different match', async () => {
-    const result = await verifyAndRecordScan(VALID_PAYLOAD, 'match-2', 'user-1')
+    const result = await inTenant(() => verifyAndRecordScan(VALID_PAYLOAD, 'match-2', 'user-1'))
 
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.status).toBe('WRONG_MATCH')
@@ -101,7 +117,7 @@ describe('verifyAndRecordScan', () => {
 
   it('rejects a serial that does not exist', async () => {
     mockedPrisma.ticketSerial.findFirst.mockResolvedValue(null)
-    const result = await verifyAndRecordScan(VALID_PAYLOAD, 'match-1', 'user-1')
+    const result = await inTenant(() => verifyAndRecordScan(VALID_PAYLOAD, 'match-1', 'user-1'))
 
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.status).toBe('NOT_FOUND')
@@ -113,7 +129,7 @@ describe('verifyAndRecordScan', () => {
     mockedPrisma.ticketSerial.findFirst.mockResolvedValue({
       id: 'serial-1', serialNumber: 'S-12345', status: 'ISSUED', inventoryPool: null,
     })
-    const result = await verifyAndRecordScan(VALID_PAYLOAD, 'match-1', 'user-1')
+    const result = await inTenant(() => verifyAndRecordScan(VALID_PAYLOAD, 'match-1', 'user-1'))
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
@@ -128,7 +144,7 @@ describe('verifyAndRecordScan', () => {
       id: 'serial-1', serialNumber: 'S-12345', status: 'ISSUED',
       inventoryPool: { matchId: 'match-2', ticketCategoryId: 'cat-2' },
     })
-    const result = await verifyAndRecordScan(VALID_PAYLOAD, 'match-1', 'user-1')
+    const result = await inTenant(() => verifyAndRecordScan(VALID_PAYLOAD, 'match-1', 'user-1'))
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
@@ -139,7 +155,7 @@ describe('verifyAndRecordScan', () => {
   })
 
   it('rejects a QR whose category does not match the serial category', async () => {
-    const result = await verifyAndRecordScan('CRS1:S-12345:match-1:cat-99:iss-9', 'match-1', 'user-1')
+    const result = await inTenant(() => verifyAndRecordScan('CRS1:S-12345:match-1:cat-99:iss-9', 'match-1', 'user-1'))
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
@@ -156,7 +172,7 @@ describe('verifyAndRecordScan', () => {
       status: 'AVAILABLE',
       inventoryPool: { matchId: 'match-1', ticketCategoryId: 'cat-2' },
     })
-    const result = await verifyAndRecordScan(VALID_PAYLOAD, 'match-1', 'user-1')
+    const result = await inTenant(() => verifyAndRecordScan(VALID_PAYLOAD, 'match-1', 'user-1'))
 
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.status).toBe('VOIDED')
@@ -166,7 +182,7 @@ describe('verifyAndRecordScan', () => {
   it('rejects a serial already scanned for the same match (idempotency)', async () => {
     const scannedAt = new Date('2026-01-01T10:00:00Z')
     mockedPrisma.gateScan.findFirst.mockResolvedValue({ id: 'scan-1', scannedAt })
-    const result = await verifyAndRecordScan(VALID_PAYLOAD, 'match-1', 'user-1')
+    const result = await inTenant(() => verifyAndRecordScan(VALID_PAYLOAD, 'match-1', 'user-1'))
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
@@ -179,7 +195,7 @@ describe('verifyAndRecordScan', () => {
 
 describe('recordFailedScan', () => {
   it('records a failed scan with a resolved serial', async () => {
-    await recordFailedScan(VALID_PAYLOAD, 'match-1', 'user-1', 'WRONG_MATCH', 'wrong match', 'iPhone', 'Gate A')
+    await inTenant(() => recordFailedScan(VALID_PAYLOAD, 'match-1', 'user-1', 'WRONG_MATCH', 'wrong match', 'iPhone', 'Gate A'))
 
     expect(mockedPrisma.gateScan.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -205,7 +221,7 @@ describe('recordFailedScan', () => {
   })
 
   it('records a failed scan with a null serial when the payload cannot be resolved', async () => {
-    await recordFailedScan('garbage', 'match-1', 'user-1', 'MALFORMED', 'bad payload')
+    await inTenant(() => recordFailedScan('garbage', 'match-1', 'user-1', 'MALFORMED', 'bad payload'))
 
     expect(mockedPrisma.gateScan.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -230,7 +246,7 @@ describe('recordFailedScan', () => {
 
   it('records an unresolved serial when a valid payload references an unknown serial', async () => {
     mockedPrisma.ticketSerial.findFirst.mockResolvedValue(null)
-    await recordFailedScan(VALID_PAYLOAD, 'match-1', 'user-1', 'NOT_FOUND', 'Serial not found')
+    await inTenant(() => recordFailedScan(VALID_PAYLOAD, 'match-1', 'user-1', 'NOT_FOUND', 'Serial not found'))
 
     expect(mockedPrisma.gateScan.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ serialId: null, result: 'NOT_FOUND' }) }),
@@ -244,7 +260,7 @@ describe('recordFailedScan', () => {
 
   it('truncates raw payloads longer than 500 characters', async () => {
     const longPayload = 'x'.repeat(600)
-    await recordFailedScan(longPayload, 'match-1', 'user-1', 'MALFORMED', 'bad payload')
+    await inTenant(() => recordFailedScan(longPayload, 'match-1', 'user-1', 'MALFORMED', 'bad payload'))
 
     expect(mockedPrisma.gateScan.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ rawPayload: 'x'.repeat(500) }) }),

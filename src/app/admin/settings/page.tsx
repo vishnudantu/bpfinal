@@ -22,7 +22,7 @@ const labels: Record<string, string> = {
 }
 
 export default function AdminSettingsPage() {
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const { toast } = useToast()
   const [settings, setSettings] = React.useState<Setting[]>([])
   const [values, setValues] = React.useState<Record<string, string>>({})
@@ -30,8 +30,8 @@ export default function AdminSettingsPage() {
   const [error, setError] = React.useState("")
   const [saving, setSaving] = React.useState(false)
   const [attempt, setAttempt] = React.useState(0)
-  const canRead = Boolean(user?.permissions.includes("settings:read"))
-  const canWrite = Boolean(user?.permissions.includes("settings:write"))
+  const canRead = Boolean(session?.permissions.includes("settings:read"))
+  const canWrite = Boolean(session?.permissions.includes("settings:write"))
 
   React.useEffect(() => {
     if (sessionLoading || !canRead) { if (!sessionLoading) setLoading(false); return }

@@ -1,9 +1,10 @@
 import { purposeAllocations, purposeBalances } from '@/lib/purpose-balances'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { hasPermission } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
 import { purchaseIssueValue } from '@/lib/issued-value'
+import { currentTenantScope } from '@/lib/tenant-context'
 import { detailViews, readReportDetail } from '@/lib/report-detail'
 import { z } from 'zod'
 
@@ -12,6 +13,11 @@ const querySchema = z.object({ category: z.string().min(1).optional(), search: z
 export const GET = withApiHandler(async (request: NextRequest, session) => {
   if (!hasPermission(session.permissions, 'reports:read')) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const { matchId, view, search, category } = querySchema.parse(Object.fromEntries(request.nextUrl.searchParams))
+  // The session's own scope restricts every read: a tenant user sees its tenant, the platform
+  // administrator sees all tenants. The set-off is a tenant's own pricing policy, so it is only
+  // looked up — and only meaningful — when the caller is a tenant user.
+  const scope = currentTenantScope()
+  const tenantId = scope.kind === 'tenant' ? scope.tenantId : undefined
   return prisma.$transaction(async tx => {
     const detail = view ? await readReportDetail(tx, view, matchId, search, category) : undefined
     const where = matchId ? { matchId } : {}
@@ -35,7 +41,10 @@ export const GET = withApiHandler(async (request: NextRequest, session) => {
       where,
       select: { allocations: purposeAllocations, availableQuantity: true, allocatedQuantity: true, purchaseQuantity: true, complimentaryQuantity: true, ticketPurpose: true, pricingUnit: true, totalQuantity: true, faceValue: true, issuedQuantity: true },
     })
-    const setoff = await tx.systemSetting.findUnique({ where: { key: 'pricing.complimentary_setoff_per_ticket' }, select: { value: true } })
+    // A tenant's own set-off. With no tenant (platform administrator) there is no single policy to apply.
+    const setoff = tenantId
+      ? await tx.systemSetting.findUnique({ where: { tenantId_key: { tenantId, key: 'pricing.complimentary_setoff_per_ticket' } }, select: { value: true } })
+      : null
     const setoffPerTicket = Number(setoff?.value || 499)
     const purposeBreakdown = pools.reduce((acc, pool) => {
       const purpose = pool.ticketPurpose === 'COMPLIMENTARY' || pool.ticketPurpose === 'PURCHASE'

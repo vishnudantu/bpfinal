@@ -43,7 +43,7 @@ export default function NewRequestPage() {
 function NewRequestForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const [requestForm, setRequestForm] = React.useState<RequestForm>(initialRequest)
   const [requesterMode, setRequesterMode] = React.useState<"existing" | "new">("existing")
   const [requesterId, setRequesterId] = React.useState(searchParams.get("requester") || "")
@@ -62,7 +62,7 @@ function NewRequestForm() {
   const [formError, setFormError] = React.useState("")
   const [reloadKey, setReloadKey] = React.useState(0)
   const [savingStatus, setSavingStatus] = React.useState<"DRAFT" | "SUBMITTED" | "">("")
-  const canWrite = Boolean(user?.permissions.includes("requests:write"))
+  const canWrite = Boolean(session?.permissions.includes("requests:write"))
 
   React.useEffect(() => {
     if (sessionLoading || !canWrite) { if (!sessionLoading) setLoading(false); return }

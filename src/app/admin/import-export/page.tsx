@@ -6,7 +6,7 @@ import { useSession } from "@/hooks/use-session"
 import { useToast } from "@/hooks/use-toast"
 import { MainLayout } from "@/components/layout/main-layout"
 import { PageHeader } from "@/components/operations/page-header"
-import { DataState, EmptyState, TableSkeleton } from "@/components/operations/data-state"
+import { DataState, EmptyState } from "@/components/operations/data-state"
 import { FilterSelect, Pagination } from "@/components/operations/list-controls"
 import { createImport, downloadExport, getExports, getImportDetail, getImports, type ImportJob, type ImportRow, type ExportJob } from "@/components/operations/api"
 import { useOperationData } from "@/components/operations/use-operation-data"
@@ -50,7 +50,7 @@ function ImportRowDetails({ rows }: { rows: ImportRow[] }) {
 }
 
 export default function AdminImportExportPage() {
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const { toast } = useToast()
   const [tab, setTab] = React.useState("imports")
   const [importPage, setImportPage] = React.useState(1)
@@ -66,15 +66,15 @@ export default function AdminImportExportPage() {
   const [saving, setSaving] = React.useState(false)
   const [formError, setFormError] = React.useState("")
   const [detailId, setDetailId] = React.useState<string | null>(null)
-  const permissions = user?.permissions || []
+  const permissions = session?.permissions || []
   const canList = hasAny(permissions, [...Object.values(importPermissions), ...Object.values(exportPermissions)])
-  const importData = useOperationData(React.useCallback((signal) => getImports(signal, { limit: PAGE_SIZE, offset: (importPage - 1) * PAGE_SIZE, type: importType }), [importPage, importType, canList]))
-  const exportData = useOperationData(React.useCallback((signal) => getExports(signal, { limit: PAGE_SIZE, offset: (exportPage - 1) * PAGE_SIZE, type: exportType }), [exportPage, exportType, canList]))
+  const importData = useOperationData(React.useCallback((signal) => getImports(signal, { limit: PAGE_SIZE, offset: (importPage - 1) * PAGE_SIZE, type: importType }), [importPage, importType]))
+  const exportData = useOperationData(React.useCallback((signal) => getExports(signal, { limit: PAGE_SIZE, offset: (exportPage - 1) * PAGE_SIZE, type: exportType }), [exportPage, exportType]))
   const detail = useOperationData(React.useCallback((signal) => detailId ? getImportDetail(detailId, signal) : Promise.resolve(null), [detailId]))
   const availableExports = EXPORT_TYPES.filter((type) => permissions.includes(exportPermissions[type]))
   const canImport = hasAny(permissions, Object.values(importPermissions))
 
-  React.useEffect(() => { if (availableExports.length && !availableExports.includes(newExportType)) setNewExportType(availableExports[0]) }, [availableExports.join(","), newExportType])
+  React.useEffect(() => { if (availableExports.length && !availableExports.includes(newExportType)) setNewExportType(availableExports[0]) }, [availableExports.join(","), newExportType, availableExports])
 
   async function submitImport(event: React.FormEvent) {
     event.preventDefault()
@@ -109,6 +109,6 @@ export default function AdminImportExportPage() {
     </>}
     <Dialog open={importOpen} onOpenChange={(open) => { if (!saving) setImportOpen(open) }}><DialogContent><DialogHeader><DialogTitle>New import</DialogTitle><DialogDescription>Choose a CSV or XLSX file using the downloaded template. Files up to 5MB and 1,000 rows are supported; at most 500 rows are imported.</DialogDescription></DialogHeader><form onSubmit={submitImport} className="space-y-4"><div className="space-y-2"><Label htmlFor="new-import-type">Type</Label><select id="new-import-type" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={newImportType} onChange={(event) => setNewImportType(event.target.value as typeof IMPORT_TYPES[number])}>{IMPORT_TYPES.filter((type) => permissions.includes(importPermissions[type])).map((type) => <option key={type}>{type}</option>)}</select></div><div className="space-y-2"><Label htmlFor="import-file">CSV or XLSX file</Label><Input id="import-file" type="file" accept=".csv,.xlsx" required onChange={(event) => setFile(event.target.files?.[0] || null)} disabled={saving} /></div>{formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}<DialogFooter><Button type="button" variant="outline" onClick={() => setImportOpen(false)} disabled={saving}>Cancel</Button><Button type="submit" disabled={saving || !canImport}>{saving ? "Importing…" : "Import"}</Button></DialogFooter></form></DialogContent></Dialog>
     <Dialog open={exportOpen} onOpenChange={(open) => { if (!saving) setExportOpen(open) }}><DialogContent><DialogHeader><DialogTitle>New export</DialogTitle><DialogDescription>Generate a current CSV or Excel download. Up to 5,000 records are included.</DialogDescription></DialogHeader><form onSubmit={submitExport} className="space-y-4"><div className="space-y-2"><Label htmlFor="new-export-type">Type</Label><select id="new-export-type" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={newExportType} onChange={(event) => setNewExportType(event.target.value as typeof EXPORT_TYPES[number])}>{availableExports.map((type) => <option key={type}>{type}</option>)}</select></div><div className="space-y-2"><Label htmlFor="new-export-format">Format</Label><select id="new-export-format" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={format} onChange={(event) => setFormat(event.target.value as "CSV" | "XLSX")}><option value="CSV">CSV</option><option value="XLSX">Excel (.xlsx)</option></select></div>{formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}<DialogFooter><Button type="button" variant="outline" onClick={() => setExportOpen(false)} disabled={saving}>Cancel</Button><Button type="submit" disabled={saving || !availableExports.length}>{saving ? "Generating…" : "Download"}</Button></DialogFooter></form></DialogContent></Dialog>
-    <Dialog open={Boolean(detailId)} onOpenChange={(open) => { if (!open) setDetailId(null) }}><DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto"><DialogHeader><DialogTitle>{detail.data?.job.jobNumber || "Import details"}</DialogTitle><DialogDescription>First 200 rows. Imported entity references are stored with each imported row.</DialogDescription></DialogHeader><DataState loading={detail.loading} error={detail.error} onRetry={detail.retry}><div className="overflow-x-auto">{detail.data?.rows.length ? <ImportRowDetails rows={detail.data.rows} /> : <EmptyState title="No rows" description="This import job has no row records." />}</div></DataState></DialogContent></Dialog>
+    <Dialog open={Boolean(detailId)} onOpenChange={(open) => { if (!open) setDetailId(null) }}><DialogContent className="max-w-5xl"><DialogHeader><DialogTitle>{detail.data?.job.jobNumber || "Import details"}</DialogTitle><DialogDescription>First 200 rows. Imported entity references are stored with each imported row.</DialogDescription></DialogHeader><DataState loading={detail.loading} error={detail.error} onRetry={detail.retry}><div className="overflow-x-auto">{detail.data?.rows.length ? <ImportRowDetails rows={detail.data.rows} /> : <EmptyState title="No rows" description="This import job has no row records." />}</div></DataState></DialogContent></Dialog>
   </div></MainLayout>
 }

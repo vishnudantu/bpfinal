@@ -1,0 +1,35 @@
+{
+  "_comment": [
+    "Worked example of an explicit ownership decision for the legacy data in ../legacy-tenantless-data.sql.",
+    "Only ROOT records are named here. Every other row inherits its tenant from the record it is part of:",
+    "a match from its venue, a request from its match, an item from its request. Nothing is inferred from names.",
+    "Settings, templates and audit rows have no parent to derive from, so each is named explicitly.",
+    "Audit rows are named after the tenant of the request they describe (request-a1 is Alpha, request-b1 is Beta)."
+  ],
+  "tenants": [
+    { "id": "t-alpha", "slug": "alpha", "domain": "alpha", "name": "Alpha Association",
+      "branding": { "logo": null, "primaryColor": "#0284c7", "secondaryColor": "#d97706", "name": "Alpha Association" } },
+    { "id": "t-beta", "slug": "beta", "domain": "beta", "name": "Beta Association",
+      "branding": { "logo": null, "primaryColor": "#059669", "secondaryColor": "#7c3aed", "name": "Beta Association" } }
+  ],
+  "roots": {
+    "t-alpha": {
+      "Venue": ["venue-alpha-1", "venue-alpha-2"],
+      "Organisation": ["org-alpha"],
+      "User": ["user-alpha"],
+      "SystemSetting": ["setting-1", "setting-2"],
+      "QuotaTemplate": ["qtemplate-1"],
+      "NotificationTemplate": ["ntemplate-1"],
+      "RequesterMergeLog": []
+    },
+    "t-beta": {
+      "Venue": ["venue-beta-1"],
+      "Organisation": ["org-beta"],
+      "User": ["user-beta"],
+      "SystemSetting": [],
+      "QuotaTemplate": [],
+      "NotificationTemplate": [],
+      "RequesterMergeLog": []
+    }
+  }
+}

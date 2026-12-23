@@ -1,11 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { safeCallbackPath, SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth-core'
 
-const PUBLIC_PAGE_PATHS = new Set(['/login', '/forgot-password', '/health'])
+// Middleware runs in the Edge runtime, where Prisma Client and `next/headers`
+// are unavailable. It only verifies the signed session token; the database-backed
+// session check (revocation, expiry, current permissions) runs in the server
+// routes through `getSession` from '@/lib/auth-server'.
+//
+// Pages reachable without a session. Keep this an exact-match set so a new
+// protected route is protected by default. `/mfa/verify` is public because it is
+// reached from the login page before a session exists; `/mfa/enroll` is not,
+// because it changes an existing account's settings.
+const PUBLIC_PAGE_PATHS = new Set([
+  '/',
+  '/landing',
+  '/login',
+  '/forgot-password',
+  '/health',
+  '/mfa/verify',
+])
+
+function isPublicPage(pathname: string): boolean {
+  return PUBLIC_PAGE_PATHS.has(pathname)
+}
 
 export async function middleware(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl
-  if (pathname.startsWith('/api/') || PUBLIC_PAGE_PATHS.has(pathname)) {
+  if (pathname.startsWith('/api/') || isPublicPage(pathname)) {
     return NextResponse.next()
   }
 
@@ -21,5 +41,8 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
+  // Public static files are left alone. `manifest.json` is requested by the browser without a
+  // session (it names the installed app and its icon), exactly like favicon.ico. It is anchored
+  // to the whole name, so only that one file is exempt.
+  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|manifest\\.json$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
 }

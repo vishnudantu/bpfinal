@@ -1,9 +1,11 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { hasRole } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasRole } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
 import { matchCreateSchema } from '@/lib/validation'
 import { z } from 'zod'
+import { recordAudit } from '@/lib/audit'
+import { requireTenantScope } from '@/lib/tenant-context'
 
 interface Context { params: Promise<{ id: string }> }
 const idSchema = z.string().trim().min(1).max(100)
@@ -24,11 +26,11 @@ export const PATCH = withApiHandler<Context>(async (request, session, context) =
       if (!venue?.isActive) throw new Error('Select an active venue')
     }
     const updated = await tx.match.update({ where: { id }, data, include: { venue: true } })
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, matchId: id, entityType: 'MATCH', entityId: id,
       action: 'UPDATE', oldValues: JSON.stringify({ title: current.title, status: current.status }),
       newValues: JSON.stringify({ title: updated.title, status: updated.status }), changedFields: Object.keys(data),
-    } })
+    })
     return updated
   })
   if (!match) return NextResponse.json({ error: 'Match not found' }, { status: 404 })
@@ -45,6 +47,9 @@ export const DELETE = withApiHandler<Context>(async (_request, session, context)
   if (!hasRole(session.roles, 'SUPER_ADMIN')) {
     return NextResponse.json({ error: 'Only a super administrator can delete a match' }, { status: 403 })
   }
+  // Deleting a tenant's records is tenant administration. It is refused in the platform
+  // scope, where it would reach every tenant's rows and an id could name any tenant's record.
+  requireTenantScope()
   const id = idSchema.parse((await context.params).id)
   const result = await prisma.$transaction(async (tx) => {
     const match = await tx.match.findUnique({ where: { id }, select: { id: true, title: true } })

@@ -1,9 +1,11 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { hasPermission, hasRole } from '@/lib/auth'
-import { ApiError, withApiHandler } from '@/lib/api'
+import { hasPermission, hasRole } from '@/lib/auth-server'
+import { ApiError, withApiHandler } from '@/lib/api-server'
 import { assertQuotaCapacity } from '@/lib/capacity'
+import { recordAudit } from '@/lib/audit'
+import { ownedByTenant, requireTenantScope } from '@/lib/tenant-context'
 
 interface Context { params: Promise<{ id: string }> }
 const idSchema = z.string().trim().min(1).max(100)
@@ -65,7 +67,7 @@ export const PATCH = withApiHandler<Context>(async (request, session, context) =
         await tx.quotaAllocation.upsert({
           where: { quotaPoolId_ticketCategoryId: { quotaPoolId: id, ticketCategoryId: item.ticketCategoryId } },
           update: { allocatedQuantity: item.allocatedQuantity },
-          create: { quotaPoolId: id, ticketCategoryId: item.ticketCategoryId, allocatedQuantity: item.allocatedQuantity },
+          create: ownedByTenant({ quotaPoolId: id, ticketCategoryId: item.ticketCategoryId, allocatedQuantity: item.allocatedQuantity }),
         })
       }
     }
@@ -89,12 +91,12 @@ export const PATCH = withApiHandler<Context>(async (request, session, context) =
         _count: { select: { quotaTransfersFrom: true, quotaTransfersTo: true } },
       },
     })
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, matchId: current.matchId, entityType: 'QUOTA', entityId: id, action: 'UPDATE',
       oldValues: JSON.stringify({ displayName: current.displayName, totalAllocation: current.totalAllocation, isActive: current.isActive }),
       newValues: JSON.stringify({ displayName: updated.displayName, totalAllocation: updated.totalAllocation, isActive: updated.isActive }),
       changedFields: Object.keys(input).filter((key) => key !== 'matchId'),
-    } })
+    })
     return updated
   })
   if (!quota) return NextResponse.json({ error: 'Quota pool not found' }, { status: 404 })
@@ -104,6 +106,9 @@ export const PATCH = withApiHandler<Context>(async (request, session, context) =
 export const DELETE = withApiHandler<Context>(async (_request, session, context) => {
   if (!context) return NextResponse.json({ error: 'Quota ID required' }, { status: 400 })
   if (!hasRole(session.roles, 'SUPER_ADMIN')) return NextResponse.json({ error: 'Only a super administrator can delete records' }, { status: 403 })
+  // Deleting a tenant's records is tenant administration. It is refused in the platform
+  // scope, where it would reach every tenant's rows and an id could name any tenant's record.
+  requireTenantScope()
   const id = idSchema.parse((await context.params).id)
   const current = await prisma.quotaPool.findUnique({ where: { id }, select: { id: true, matchId: true, name: true, displayName: true } })
   if (!current) return NextResponse.json({ error: 'Quota pool not found' }, { status: 404 })
@@ -118,10 +123,10 @@ export const DELETE = withApiHandler<Context>(async (_request, session, context)
   }
   await prisma.$transaction(async (tx) => {
     await tx.quotaPool.delete({ where: { id } })
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, matchId: current.matchId, entityType: 'QUOTA', entityId: id, action: 'DELETE',
       oldValues: JSON.stringify(current), changedFields: ['id', 'name'],
-    } })
+    })
   })
   return NextResponse.json({ success: true })
 })

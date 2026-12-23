@@ -39,13 +39,13 @@ interface RevenueData {
 }
 
 export default function RevenuePage() {
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const [data, setData] = React.useState<RevenueData | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState("")
   const [matchId, setMatchId] = React.useState("")
   const [attempt, setAttempt] = React.useState(0)
-  const canRead = Boolean(user?.permissions.includes("reports:read"))
+  const canRead = Boolean(session?.permissions.includes("reports:read"))
 
   React.useEffect(() => {
     if (sessionLoading || !canRead) { if (!sessionLoading) setLoading(false); return }

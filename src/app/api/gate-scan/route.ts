@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { hasPermission } from '@/lib/auth'
-import { withApiHandler, ApiError } from '@/lib/api'
+import { hasPermission } from '@/lib/auth-server'
+import { withApiHandler, ApiError } from '@/lib/api-server'
 import { verifyAndRecordScan, recordFailedScan, getScanStats, listScans } from '@/lib/gate-scan'
 
 const scanSchema = z.object({

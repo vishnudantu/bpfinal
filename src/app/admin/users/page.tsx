@@ -23,7 +23,7 @@ interface User { godMode: boolean; id: string; email: string; fullName: string; 
 const initialForm = { godMode: false, fullName: "", email: "", password: "", roleId: "", designation: "", department: "" }
 
 export default function AdminUsersPage() {
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const { toast } = useToast()
   const [users, setUsers] = React.useState<User[]>([])
   const [roles, setRoles] = React.useState<Role[]>([])
@@ -44,11 +44,11 @@ export default function AdminUsersPage() {
   const [deleting, setDeleting] = React.useState<User | null>(null)
   const [deleteError, setDeleteError] = React.useState("")
   const [busy, setBusy] = React.useState(false)
-  const canRead = Boolean(user?.permissions.includes("users:read"))
-  const canCreateUser = Boolean(user?.permissions.includes("users:write") && user?.permissions.includes("users:assign_roles"))
-  const canResetPassword = Boolean(user?.permissions.includes("users:write"))
-  const canEdit = Boolean(user?.permissions.includes("users:write"))
-  const canDelete = Boolean(user?.roles?.includes("SUPER_ADMIN"))
+  const canRead = Boolean(session?.permissions.includes("users:read"))
+  const canCreateUser = Boolean(session?.permissions.includes("users:write") && session?.permissions.includes("users:assign_roles"))
+  const canResetPassword = Boolean(session?.permissions.includes("users:write"))
+  const canEdit = Boolean(session?.permissions.includes("users:write"))
+  const canDelete = Boolean(session?.roles?.includes("SUPER_ADMIN"))
 
   React.useEffect(() => {
     if (sessionLoading || !canRead) { if (!sessionLoading) setLoading(false); return }
@@ -171,8 +171,8 @@ export default function AdminUsersPage() {
       {filtered.length === 0 ? <Card><EmptyState icon={<UserCog className="h-10 w-10" />} title="No users found" description={search ? "No users match your search." : "Create the first staff account."} /></Card> : <Card className="shadow-none"><Table><TableHeader><TableRow><TableHead>User</TableHead><TableHead>Department</TableHead><TableHead>Roles</TableHead><TableHead>Status</TableHead><TableHead>Last login</TableHead><TableHead>Created</TableHead>{canEdit && <TableHead className="text-right">Actions</TableHead>}</TableRow></TableHeader><TableBody>{filtered.map((entry) => <TableRow key={entry.id}><TableCell><div className="font-medium">{entry.fullName}</div><div className="text-xs text-muted-foreground">{entry.email}</div><div className="text-xs">{entry.designation || "—"}</div></TableCell><TableCell>{entry.department || "—"}</TableCell><TableCell><div className="flex max-w-64 flex-wrap gap-1">{entry.roleAssignments.map(({ role }) => <Badge key={role.id} variant="secondary">{role.displayName}</Badge>)}</div></TableCell><TableCell><Badge variant={entry.isActive ? "default" : "secondary"}>{entry.isActive ? "Active" : "Inactive"}</Badge></TableCell><TableCell className="text-xs">{entry.lastLoginAt ? formatDateTime(entry.lastLoginAt) : "Never"}</TableCell><TableCell className="text-xs">{formatDate(entry.createdAt)}</TableCell>{canEdit && <TableCell className="text-right"><div className="flex justify-end gap-1">
                         <Button type="button" variant="ghost" size="icon" aria-label={`Edit ${entry.fullName}`} onClick={() => openEdit(entry)}><Pencil className="h-4 w-4" /></Button>
                         {canResetPassword && <Button type="button" variant="ghost" size="icon" aria-label={`Reset password for ${entry.fullName}`} onClick={() => openReset(entry)}><KeyRound className="h-4 w-4" /></Button>}
-                        <Button type="button" variant="ghost" size="sm" disabled={busy || entry.id === user?.userId} onClick={() => toggleActive(entry)}>{entry.isActive ? "Deactivate" : "Activate"}</Button>
-                        {canDelete && <Button type="button" variant="ghost" size="icon" aria-label={`Delete ${entry.fullName}`} disabled={busy || entry.id === user?.userId} onClick={() => { setDeleteError(""); setDeleting(entry) }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}
+                        <Button type="button" variant="ghost" size="sm" disabled={busy || entry.id === session?.userId} onClick={() => toggleActive(entry)}>{entry.isActive ? "Deactivate" : "Activate"}</Button>
+                        {canDelete && <Button type="button" variant="ghost" size="icon" aria-label={`Delete ${entry.fullName}`} disabled={busy || entry.id === session?.userId} onClick={() => { setDeleteError(""); setDeleting(entry) }}><Trash2 className="h-4 w-4 text-destructive" /></Button>}
                       </div></TableCell>}</TableRow>)}</TableBody></Table></Card>}
     </DataState>}
     <Dialog open={open} onOpenChange={setOpen}><DialogContent><DialogHeader><DialogTitle>Create user</DialogTitle><DialogDescription>Create a staff account with one global role. The password is used only for initial account setup.</DialogDescription></DialogHeader><form onSubmit={createUser} className="space-y-4"><div className="space-y-2"><Label htmlFor="user-name">Full name</Label><Input id="user-name" required value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} /></div><div className="space-y-2"><Label htmlFor="user-email">Email</Label><Input id="user-email" type="email" required value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></div><div className="space-y-2"><Label htmlFor="user-password">Temporary password (minimum 8 characters)</Label><Input id="user-password" type="password" minLength={8} required value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /></div><div className="space-y-2"><Label htmlFor="user-role">Global role</Label><select id="user-role" className={selectClassName} required value={form.roleId} onChange={(event) => setForm({ ...form, roleId: event.target.value })}><option value="">Select role</option>{roles.map((role) => <option key={role.id} value={role.id}>{role.displayName}</option>)}</select></div><div className="grid gap-4 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="user-designation">Designation</Label><Input id="user-designation" value={form.designation} onChange={(event) => setForm({ ...form, designation: event.target.value })} /></div><div className="space-y-2"><Label htmlFor="user-department">Department</Label><Input id="user-department" value={form.department} onChange={(event) => setForm({ ...form, department: event.target.value })} /></div></div>{canCreateUser && <label className="flex items-start gap-3"><input type="checkbox" checked={form.godMode} onChange={event => setForm({ ...form, godMode: event.target.checked })} /><span>GOD Mode<small className="block text-muted-foreground">Approve assigned requests in full or partially without notes.</small></span></label>}<DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? "Creating…" : "Create user"}</Button></DialogFooter></form></DialogContent></Dialog>

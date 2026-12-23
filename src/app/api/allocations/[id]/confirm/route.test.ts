@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import type { SessionPayload } from '@/lib/auth'
+import type { SessionPayload } from '@/lib/auth-server'
 
 const getSessionMock = jest.fn<Promise<SessionPayload | null>, []>()
 const hasPermissionMock = jest.fn((permissions: string[], permission: string) => permissions.includes(permission))
@@ -7,7 +7,7 @@ const prismaMock = {
   $transaction: jest.fn(),
 }
 
-jest.mock('@/lib/auth', () => ({
+jest.mock('@/lib/auth-server', () => ({
   getSession: getSessionMock,
   hasPermission: hasPermissionMock,
 }))
@@ -19,6 +19,8 @@ const session: SessionPayload = {
   userId: 'officer-1',
   email: 'officer@example.test',
   fullName: 'Allocation Officer',
+  tenantId: null,
+  tenantBranding: null,
   roles: ['ALLOCATION_OFFICER'],
   permissions: ['allocations:confirm'],
 }

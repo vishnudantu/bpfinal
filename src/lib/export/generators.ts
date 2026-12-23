@@ -1,6 +1,7 @@
 import { detailViews, readReportDetail } from '../report-detail'
 import ExcelJS from 'exceljs'
 import type { Prisma } from '@prisma/client'
+import { BRAND_NAME } from '../brand'
 
 export const EXPORT_TYPES = ['REQUESTS', 'ALLOCATIONS', 'INVENTORY', 'QUOTAS', 'DISTRIBUTION', 'AUDIT', 'REPORTS'] as const
 export type ExportType = typeof EXPORT_TYPES[number]
@@ -29,7 +30,7 @@ export function datasetToCsv(dataset: Dataset): string {
 
 export async function datasetToXlsx(dataset: Dataset): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook()
-  workbook.creator = 'ACA TicketOps'
+  workbook.creator = BRAND_NAME
   const sheet = workbook.addWorksheet('Export')
   if (dataset.summary) Object.entries(dataset.summary).forEach(([key, value]) => sheet.addRow([key, value]))
   if (dataset.summary) sheet.addRow([])
@@ -159,5 +160,5 @@ export async function buildDataset(tx: Transaction, type: ExportType, matchId?: 
 }
 
 export function exportFileName(type: ExportType, format: ExportFormat, date = new Date()): string {
-  return `aca-ticketops-${type.toLowerCase()}-${date.toISOString().slice(0, 10)}.${format.toLowerCase()}`
+  return `behindplay-${type.toLowerCase()}-${date.toISOString().slice(0, 10)}.${format.toLowerCase()}`
 }

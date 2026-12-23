@@ -3,10 +3,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { generateAllocationNumber } from '@/lib/utils'
 import { prisma } from '@/lib/prisma'
-import { hasPermission, type SessionPayload } from '@/lib/auth'
-import { withApiHandler, ApiError } from '@/lib/api'
+import { hasPermission, type SessionPayload } from '@/lib/auth-server'
+import { withApiHandler, ApiError } from '@/lib/api-server'
 import { allocationCreateSchema, allocationListQuerySchema } from '@/lib/validation'
 import { apiError } from '@/lib/api-core'
+import { recordAudit } from '@/lib/audit'
+import { ownedByTenant } from '@/lib/tenant-context'
 
 export const GET = withApiHandler(async (request: NextRequest, session: SessionPayload) => {
   if (!hasPermission(session.permissions, 'allocations:read')) return apiError('Forbidden', 403)
@@ -93,12 +95,14 @@ export const POST = withApiHandler(async (request: NextRequest, session: Session
         }
       }
       const allocationNumber = generateAllocationNumber()
-      const created = await tx.allocation.create({ data: {
+      const created = await tx.allocation.create({ data: ownedByTenant({
         allocationNumber, matchId: data.matchId, requestId: data.requestId,
         officerId: session.userId, totalQuantity: data.items.reduce((sum, item) => sum + item.quantity, 0),
         notes: data.notes, status: 'DRAFT',
+        // A nested create derives its tenant from the parent through the composite foreign key;
+        // the child must not be given one.
         items: { create: data.items.map((item) => ({ ...item, status: 'RESERVED' })) },
-      }, include: { items: { include: { ticketCategory: true, inventoryPool: true } } } })
+      }), include: { items: { include: { ticketCategory: true, inventoryPool: true } } } })
       for (const [id, quantity] of itemQuantities) await tx.requestItem.update({ where: { id }, data: { allocatedQuantity: { increment: quantity } } })
       const totalAllocated = requestRecord.totalAllocated + created.totalQuantity
       await tx.request.update({ where: { id: data.requestId, version: requestRecord.version }, data: {
@@ -117,11 +121,11 @@ export const POST = withApiHandler(async (request: NextRequest, session: Session
           await tx.quotaAllocation.update({ where: { quotaPoolId_ticketCategoryId: { quotaPoolId: id, ticketCategoryId: categoryId } }, data: { consumedQuantity: { increment: quantity } } })
         }
       }
-      await tx.auditEvent.create({ data: {
+      await recordAudit(tx, {
         userId: session.userId, matchId: data.matchId, entityType: 'ALLOCATION', entityId: created.id,
         action: 'CREATE', newValues: JSON.stringify({ allocationNumber, totalQuantity: created.totalQuantity, status: 'DRAFT' }),
         changedFields: ['allocationNumber', 'totalQuantity', 'status'],
-      } })
+      })
       return created
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
     return NextResponse.json({ success: true, allocation }, { status: 201 })

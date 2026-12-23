@@ -7,13 +7,15 @@ import type { RateLimitResult } from './auth-core'
 // This ensures that rate limiting works correctly across multiple application
 // replicas sharing the same Redis instance.
 
-const REDIS_URL = process.env.REDIS_URL ?? 'redis://localhost:6379'
+const REDIS_URL = process.env.REDIS_URL
 
 export class RedisRateLimiter {
-  private readonly client: Redis
+  private readonly client: Redis | null
 
   constructor(url?: string) {
-    this.client = new Redis(url ?? REDIS_URL)
+    // Only create a Redis client when a URL is explicitly provided;
+    // otherwise keep client null so callers can use the process-local fallback.
+    this.client = url ? new Redis(url) : null
   }
 
   /**
@@ -25,6 +27,12 @@ export class RedisRateLimiter {
     maxAttempts?: number
     windowMs?: number
   }): Promise<RateLimitResult> {
+    if (!this.client) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new Error('RedisRateLimiter: REDIS_URL is required in production environment')
+      }
+      return { allowed: true, retryAfterSeconds: 0 }
+    }
     const { maxAttempts = 5, windowMs = 15 * 60 * 1000 } = options ?? {}
     const now = Math.floor(Date.now() / 1000)
     const windowKey = `${key}:${Math.floor(now / (windowMs / 1000))}`
@@ -54,6 +62,9 @@ export class RedisRateLimiter {
     maxAttempts?: number
     windowMs?: number
   }): Promise<{ count: number; ttl?: number }> {
+    if (!this.client) {
+      return { count: 0 }
+    }
     const { maxAttempts = 5, windowMs = 15 * 60 * 1000 } = options ?? {}
     const now = Math.floor(Date.now() / 1000)
     const windowKey = `${key}:${Math.floor(now / (windowMs / 1000))}`
@@ -76,6 +87,9 @@ export class RedisRateLimiter {
   async succeed(key: string, options?: {
     windowMs?: number
   }): Promise<void> {
+    if (!this.client) {
+      return
+    }
     const { windowMs = 15 * 60 * 1000 } = options ?? {}
     const now = Math.floor(Date.now() / 1000)
     const windowKey = `${key}:${Math.floor(now / (windowMs / 1000))}`
@@ -83,12 +97,14 @@ export class RedisRateLimiter {
   }
 
   async close(): Promise<void> {
-    await this.client.quit()
+    if (this.client) {
+      await this.client.quit()
+    }
   }
 }
 
-// Default shared instance — uses the REDIS_URL env var or falls back to localhost.
-export const sharedRedisRateLimiter = new RedisRateLimiter()
+// Default shared instance — only connects when REDIS_URL is configured.
+export const sharedRedisRateLimiter = new RedisRateLimiter(process.env.REDIS_URL)
 
 export function getRedisRateLimiter(): RedisRateLimiter {
   return sharedRedisRateLimiter

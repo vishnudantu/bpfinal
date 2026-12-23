@@ -48,7 +48,7 @@ const selectClassName = "flex h-10 w-full rounded-md border border-input bg-back
 export default function RequestsPage() {
   const router = useRouter()
   const { toast } = useToast()
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const [searchInput, setSearchInput] = React.useState("")
   const [search, setSearch] = React.useState("")
   const [statusFilter, setStatusFilter] = React.useState("all")
@@ -59,14 +59,14 @@ export default function RequestsPage() {
   const [error, setError] = React.useState("")
   const [reloadKey, setReloadKey] = React.useState(0)
 
-  const canRead = Boolean(user?.permissions.includes("requests:read"))
-  const canWrite = Boolean(user?.permissions.includes("requests:write"))
-  const canDelete = Boolean(user?.roles?.includes("SUPER_ADMIN"))
+  const canRead = Boolean(session?.permissions.includes("requests:read"))
+  const canWrite = Boolean(session?.permissions.includes("requests:write"))
+  const canDelete = Boolean(session?.roles?.includes("SUPER_ADMIN"))
   const [deleting, setDeleting] = React.useState<{ id: string; requestNumber: string } | null>(null)
   const [deleteError, setDeleteError] = React.useState("")
   const [deleteSaving, setDeleteSaving] = React.useState(false)
-  const canImport = Boolean(user?.permissions.includes("requests:bulk_import"))
-  const canExport = Boolean(user?.permissions.includes("requests:export"))
+  const canImport = Boolean(session?.permissions.includes("requests:bulk_import"))
+  const canExport = Boolean(session?.permissions.includes("requests:export"))
 
   React.useEffect(() => {
     const timeout = window.setTimeout(() => {

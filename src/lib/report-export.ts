@@ -1,3 +1,5 @@
+import { BRAND_NAME } from './brand'
+
 export interface ReportCategoryExport {
   name: string
   requested: number
@@ -22,7 +24,7 @@ function csvCell(value: string | number): string {
 
 export function reportToCsv(data: ReportExportData): string {
   const rows: (string | number)[][] = [
-    ['ACA TicketOps', 'Operational report'],
+    [BRAND_NAME, 'Operational report'],
     ['Match', data.matchTitle],
     ['Generated', data.generatedAt],
     [],
@@ -36,7 +38,7 @@ export function reportToCsv(data: ReportExportData): string {
 }
 
 export function downloadReport(data: ReportExportData, format: 'csv' | 'xlsx'): void {
-  const filename = `aca-ticketops-report-${new Date().toISOString().slice(0, 10)}.${format}`
+  const filename = `behindplay-report-${new Date().toISOString().slice(0, 10)}.${format}`
   if (format === 'csv') {
     const blob = new Blob([reportToCsv(data)], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)

@@ -1,3 +1,4 @@
+import { runInSessionScope } from '../src/lib/tenant-context'
 import { NextRequest } from 'next/server'
 import type { SessionPayload } from '../src/lib/auth-core'
 
@@ -19,9 +20,9 @@ const prismaMock = {
 jest.mock('../src/lib/prisma', () => ({ prisma: prismaMock }))
 
 const getSessionMock = jest.fn<Promise<SessionPayload | null>, []>()
-jest.mock('../src/lib/auth', () => ({
-  ...jest.requireActual('../src/lib/auth'),
-  getSession: getSessionMock,
+jest.mock('../src/lib/auth-server', () => ({
+  ...jest.requireActual('../src/lib/auth-server'),
+  getSession: getSessionMock, withSessionScope: (fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => runInSessionScope(session, () => fn(session))), withSessionOr: (fallback: unknown, fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => (session ? runInSessionScope(session, () => fn(session)) : fallback)),
 }))
 
 import { POST as createRequest } from '../src/app/api/requests/route'
@@ -30,11 +31,11 @@ import { ensureApprovalWorkflow } from '../src/lib/approval-workflow'
 
 const officer: SessionPayload = {
   userId: 'user-1', email: 'desk@example.test', fullName: 'Desk Officer',
-  roles: ['REQUEST_DESK_OPERATOR'], permissions: ['requests:write', 'requests:read'],
+  roles: ['REQUEST_DESK_OPERATOR'], permissions: ['requests:write', 'requests:read'], tenantId: 'tenant-1', tenantBranding: null
 }
 const superAdmin: SessionPayload = {
   userId: 'admin-1', email: 'admin@example.test', fullName: 'Super Admin',
-  roles: ['SUPER_ADMIN'], permissions: ['requests:write'],
+  roles: ['SUPER_ADMIN'], permissions: ['requests:write'], tenantId: 'tenant-1', tenantBranding: null
 }
 
 function request(path: string, body?: unknown): NextRequest {

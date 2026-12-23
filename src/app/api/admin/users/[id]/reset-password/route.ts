@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { hashPassword, hasPermission } from '@/lib/auth'
-import { ApiError, withApiHandler } from '@/lib/api'
+import { hashPassword, hasPermission } from '@/lib/auth-server'
+import { ApiError, withApiHandler } from '@/lib/api-server'
 import { passwordResetSchema } from '@/lib/account'
 import { passwordRateLimiter } from '@/lib/auth-security'
+import { recordAudit } from '@/lib/audit'
 
 interface Context { params: Promise<{ id: string }> }
 const userIdSchema = z.string().trim().min(1).max(200)
@@ -27,10 +28,10 @@ export const POST = withApiHandler<Context>(async (request: NextRequest, session
   await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id: target.id }, data: { passwordHash } })
     await tx.sessionToken.deleteMany({ where: { userId: target.id } })
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, entityType: 'USER', entityId: target.id, action: 'PASSWORD_RESET',
       changedFields: ['password'],
-    } })
+    })
   })
   return NextResponse.json({ success: true }, { headers: { 'Cache-Control': 'no-store' } })
 })

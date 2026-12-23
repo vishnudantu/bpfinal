@@ -2,6 +2,15 @@ x-app-environment: &app-environment
   DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
   JWT_SECRET: ${JWT_SECRET:?Set a unique JWT_SECRET of at least 32 characters in .env}
   ALLOW_EPHEMERAL_DEV_AUTH: "false"
+  # Hostnames this deployment answers for. Without them every sign-in is refused as an
+  # untrusted host, so the deployment fails closed rather than open.
+  TRUSTED_HOSTS: ${TRUSTED_HOSTS:?Set TRUSTED_HOSTS in .env to the domains this deployment serves}
+  # Only true behind a reverse proxy the operator controls (Caddy on the host): the app then
+  # takes client addresses for rate limiting from X-Forwarded-For. Never for a directly reachable app.
+  TRUST_PROXY: ${TRUST_PROXY:-false}
+  # The ONE host on which the platform administrator may act (app.behindplay.com in
+  # production, staging.behindplay.com in staging). Unset it and nobody can administer.
+  PLATFORM_ADMIN_HOST: ${PLATFORM_ADMIN_HOST:?Set PLATFORM_ADMIN_HOST in .env to the platform administration host}
   LOG_LEVEL: ${LOG_LEVEL:-info}
   # Reserved SMTP settings: outbound delivery is not wired in the application yet.
   SMTP_HOST: ${SMTP_HOST:-}
@@ -23,12 +32,15 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-aca_ticketops}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secure_password_change_me}
+      # No default: a database with a well-known password must never come up by accident.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    # Optional host access for local tooling; omit POSTGRES_HOST_PORT to keep the
-    # database private to this Compose network in production-like deployments.
+    # The database is published on the HOST's loopback interface only, for local tooling: the
+    # application reaches it over the Compose network and never needs this. Loopback binding
+    # means it is not reachable from other machines. If you set POSTGRES_HOST_PORT, keep the
+    # loopback address (for example 127.0.0.1:55432): a bare port publishes on every interface.
     ports:
       - "${POSTGRES_HOST_PORT:-127.0.0.1:55432}:5432"
     healthcheck:

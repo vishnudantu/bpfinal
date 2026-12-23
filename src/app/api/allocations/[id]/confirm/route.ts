@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { hasPermission, type SessionPayload } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission, type SessionPayload } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
 import { apiError } from '@/lib/api-core'
 import { LifecycleRuleError } from '@/lib/lifecycle-rules'
+import { recordAudit } from '@/lib/audit'
 
 type Transaction = Prisma.TransactionClient
 
@@ -42,7 +43,7 @@ export const POST = withApiHandler<RouteContext>(async (
       if (itemUpdate.count !== record.items.length) {
         throw new LifecycleRuleError('Allocation items changed during confirmation; retry', 409)
       }
-      await tx.auditEvent.create({ data: {
+      await recordAudit(tx, {
         userId: session.userId,
         matchId: record.matchId,
         entityType: 'ALLOCATION',
@@ -51,7 +52,7 @@ export const POST = withApiHandler<RouteContext>(async (
         oldValues: JSON.stringify({ status: 'DRAFT', itemStatuses: record.items.map((item) => ({ id: item.id, status: item.status })) }),
         newValues: JSON.stringify({ status: 'CONFIRMED', confirmedBy: session.userId }),
         changedFields: ['status', 'confirmedBy'],
-      } })
+      })
       return { id, status: 'CONFIRMED' }
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
     return NextResponse.json({ success: true, allocation })

@@ -19,7 +19,7 @@ interface Permission { id: string; key: string; displayName: string; category: s
 interface Role { id: string; name: string; displayName: string; description: string | null; isSystem: boolean; permissions: { permission: { id: string; key: string; displayName: string } }[]; _count: { assignments: number } }
 
 export default function AdminRolesPage() {
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const { toast } = useToast()
   const [roles, setRoles] = React.useState<Role[]>([])
   const [permissions, setPermissions] = React.useState<Permission[]>([])
@@ -35,9 +35,9 @@ export default function AdminRolesPage() {
   const [editPermissions, setEditPermissions] = React.useState<string[]>([])
   const [editError, setEditError] = React.useState("")
   const [deleteRole, setDeleteRole] = React.useState<Role | null>(null)
-  const canRead = Boolean(user?.permissions.includes("roles:read"))
-  const canWrite = Boolean(user?.permissions.includes("roles:write"))
-  const canDelete = Boolean(user?.roles?.includes("SUPER_ADMIN"))
+  const canRead = Boolean(session?.permissions.includes("roles:read"))
+  const canWrite = Boolean(session?.permissions.includes("roles:write"))
+  const canDelete = Boolean(session?.roles?.includes("SUPER_ADMIN"))
 
   React.useEffect(() => {
     if (sessionLoading || !canRead) { if (!sessionLoading) setLoading(false); return }

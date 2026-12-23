@@ -22,21 +22,21 @@ const PAGE_SIZE = 20
 const statusOptions = ["all", "PREPARING", "READY", "IN_PROGRESS", "COMPLETED", "CANCELLED"].map((value) => ({ value, label: value === "all" ? "All statuses" : value.toLowerCase().replace(/(^|_)(\w)/g, (_, prefix: string, letter: string) => `${prefix ? " " : ""}${letter.toUpperCase()}`) }))
 
 export default function DistributionPage() {
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const [search, setSearch] = useState("")
   const [status, setStatus] = useState("all")
   const [page, setPage] = useState(1)
   const [batchOpen, setBatchOpen] = useState(false)
   const [issueOpen, setIssueOpen] = useState(false)
   const [issueBatchId, setIssueBatchId] = useState<string | undefined>()
-  const canRead = Boolean(user?.permissions.includes("distribution:read"))
-  const canWrite = Boolean(user?.permissions.includes("distribution:write"))
-  const canIssue = Boolean(user?.permissions.includes("distribution:issue"))
-  const canConfirm = Boolean(user?.permissions.includes("allocations:confirm"))
+  const canRead = Boolean(session?.permissions.includes("distribution:read"))
+  const canWrite = Boolean(session?.permissions.includes("distribution:write"))
+  const canIssue = Boolean(session?.permissions.includes("distribution:issue"))
+  const canConfirm = Boolean(session?.permissions.includes("allocations:confirm"))
   const { data, loading, error, refresh } = useLifecycleData<DistributionBatch>("distribution", { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE, status }, !sessionLoading && canRead)
-  const matches = useLifecycleData<MatchOption>("matches", { limit: 100, offset: 0 }, batchOpen && canWrite && Boolean(user?.permissions.includes("matches:read")))
+  const matches = useLifecycleData<MatchOption>("matches", { limit: 100, offset: 0 }, batchOpen && canWrite && Boolean(session?.permissions.includes("matches:read")))
   const batches = data?.items ?? []
-  const options = useIssuanceOptions(issueOpen && canIssue, batchOpen && canWrite, Boolean(user?.permissions.includes("requests:read")), Boolean(user?.permissions.includes("allocations:read")))
+  const options = useIssuanceOptions(issueOpen && canIssue, batchOpen && canWrite, Boolean(session?.permissions.includes("requests:read")), Boolean(session?.permissions.includes("allocations:read")))
   const query = search.trim().toLowerCase()
   const filtered = batches.filter((batch) => !query || [batch.batchNumber, batch.match.title, batch.officer?.fullName, ...batch.issuances.flatMap((issuance) => [issuance.issuanceNumber, issuance.recipientName, issuance.ticketCategory])].some((value) => value?.toLowerCase().includes(query)))
 
@@ -55,7 +55,7 @@ export default function DistributionPage() {
           </section>
         </>}
         <CreateBatchDialog open={batchOpen} matches={matches.data?.items ?? []} fallbackMatches={options.matches} matchesLoading={matches.loading} fallbackLoading={options.loading} onOpenChange={setBatchOpen} onCreated={refresh} />
-        <IssueTicketsDialog open={issueOpen} groups={options.groups} batches={options.batches} drafts={options.drafts} loading={options.loading} loadError={options.error} canConfirm={canConfirm} canReadRequests={Boolean(user?.permissions.includes("requests:read"))} initialBatchId={issueBatchId} onOpenChange={setIssueOpen} onChanged={refreshAll} />
+        <IssueTicketsDialog open={issueOpen} groups={options.groups} batches={options.batches} drafts={options.drafts} loading={options.loading} loadError={options.error} canConfirm={canConfirm} canReadRequests={Boolean(session?.permissions.includes("requests:read"))} initialBatchId={issueBatchId} onOpenChange={setIssueOpen} onChanged={refreshAll} />
       </div>
     </MainLayout>
   )

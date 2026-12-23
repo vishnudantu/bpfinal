@@ -32,7 +32,7 @@ const statusOptions = [
 ]
 
 export default function AllocationsPage() {
-  const { user } = useSession()
+  const { session } = useSession()
   const [cancelling, setCancelling] = useState<{ id: string; requester: string; requestNumber: string } | null>(null)
   const [reason, setReason] = useState("")
   const [cancelError, setCancelError] = useState<string | null>(null)
@@ -141,7 +141,7 @@ export default function AllocationsPage() {
                             <div><dt className="text-xs text-muted-foreground">Allocated</dt><dd className="mt-1 text-lg font-bold tabular-nums text-green-700 dark:text-green-400">{formatNumber(total)}</dd></div>
                           </dl>
                         </div>
-                        {user?.permissions.includes("allocations:confirm") && allocation.status === "CONFIRMED"
+                        {session?.permissions.includes("allocations:confirm") && allocation.status === "CONFIRMED"
                           && allocation.allocationNumber.startsWith("AUTO-") && allocation.request.totalIssued === 0 && (
                             <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => {
                               setReason("")

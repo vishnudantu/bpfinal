@@ -1,0 +1,89 @@
+version: '3.8'
+
+x-app-environment: &app-environment
+  DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in staging.env}
+  JWT_SECRET: ${JWT_SECRET:?Set a unique JWT_SECRET of at least 32 characters in staging.env}
+  REDIS_URL: ${REDIS_URL:?Set REDIS_URL in staging.env}
+  SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST in staging.env}
+  SMTP_PORT: ${SMTP_PORT:?Set SMTP_PORT in staging.env}
+  SMTP_USER: ${SMTP_USER:?Set SMTP_USER in staging.env}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:?Set SMTP_PASSWORD in staging.env}
+  SMTP_FROM: ${SMTP_FROM:?Set SMTP_FROM in staging.env}
+  ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:?Set ADMIN_INITIAL_PASSWORD in staging.env}
+  NODE_ENV: production
+  PORT: "3000"
+  HOSTNAME: "0.0.0.0"
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16.13-alpine3.23
+    container_name: btp-staging-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-btp_staging}
+      POSTGRES_USER: ${POSTGRES_USER:-btp_staging}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in staging.env}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - btp-staging-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+    networks: [btp-staging]
+    logging: *default-logging
+
+  redis:
+    image: redis:7.4.8-alpine3.23
+    container_name: btp-staging-redis
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in staging.env}"]
+    volumes:
+      - btp-staging-redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in staging.env}
+    restart: unless-stopped
+    networks: [btp-staging]
+    logging: *default-logging
+
+  app:
+    build:
+      context: ..
+      dockerfile: ../../Dockerfile
+      target: runner
+    container_name: btp-staging-app
+    environment: *app-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [btp-staging]
+    logging: *default-logging
+    # Resource limits for staging
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1.0'
+
+volumes:
+  btp-staging-postgres-data:
+  btp-staging-redis-data:
+
+networks:
+  btp-staging:
+    driver: bridge

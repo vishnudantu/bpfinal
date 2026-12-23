@@ -1,10 +1,16 @@
-// ACA TicketOps - Database Seed Script
-// Creates initial data for development and testing
+// Behindplay - Database Seed Script
+// Platform bootstrap: roles, permissions and the platform administrator.
+// Sample tenant data: only when SEED_TENANT names the tenant it belongs to.
 
 import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
+import { ownedByTenant, requireTenantId, runWithTenantScope } from '../src/lib/tenant-context'
+import { tenantIsolationExtension } from '../src/lib/tenant-prisma'
 
-const prisma = new PrismaClient()
+// The same tenant enforcement the application runs under, so every tenant-owned row the seed
+// writes is scoped and stamped rather than trusted to remember its tenant.
+const base = new PrismaClient()
+const prisma: PrismaClient = base.$extends(tenantIsolationExtension()) as unknown as PrismaClient
 
 async function main() {
   console.log('🌱 Starting database seed...')
@@ -86,6 +92,17 @@ async function main() {
     { key: 'notifications:send', displayName: 'Send Notifications', description: 'Send notifications', category: 'Notifications' },
     { key: 'notifications:configure', displayName: 'Configure Notifications', description: 'Configure notification templates', category: 'Notifications' },
 
+    // Cricket selection and people (U19 pilot)
+    { key: 'person:read', displayName: 'Read People', description: 'View person records (players, officials)', category: 'Selection' },
+    { key: 'person:write', displayName: 'Write People', description: 'Create and modify person records', category: 'Selection' },
+    { key: 'selection:read', displayName: 'Read Selection', description: 'View seasons, nominations, assessments and squads', category: 'Selection' },
+    { key: 'selection:write', displayName: 'Write Selection', description: 'Record nominations, eligibility and assessments', category: 'Selection' },
+    { key: 'selection:decide', displayName: 'Decide Selection', description: 'Sign selections and publish squad revisions', category: 'Selection' },
+
+    // Organisation administration (units, positions, memberships, grants, affiliations)
+    { key: 'org:read', displayName: 'Read Organisation', description: 'View organisation units, positions, grants and affiliations', category: 'Organisation' },
+    { key: 'org:write', displayName: 'Write Organisation', description: 'Create and modify organisation units, positions, grants and affiliations', category: 'Organisation' },
+
     // Account / MFA self-service
     { key: 'account:mfa', displayName: 'Manage Own MFA', description: 'Enroll, verify, enable, and disable MFA on own account', category: 'Account' },
     { key: 'users:mfa_admin', displayName: 'Administer User MFA', description: 'Reset or disable MFA for other users', category: 'User Management' },
@@ -129,6 +146,8 @@ async function main() {
         'settings:read', 'settings:write',
         'notifications:read', 'notifications:send', 'notifications:configure',
         'account:mfa', 'users:mfa_admin',
+        'person:read', 'person:write', 'selection:read', 'selection:write', 'selection:decide',
+        'org:read', 'org:write',
       ],
     },
     {
@@ -270,47 +289,100 @@ async function main() {
   console.log('✅ Roles created')
 
   // ============================================
-  // Create Super Admin User
+  // Create Super Admin User (platform administrator)
   // ============================================
+  // The platform administrator is identified by ADMIN_EMAIL. It is a platform identity:
+  // it belongs to no tenant and operates above them. A missing value is an error rather
+  // than a silent default, so no environment ever ends up with an unintended administrator.
+  const adminEmail = (process.env.ADMIN_EMAIL ?? '').trim().toLowerCase()
+  if (!EMAIL_PATTERN.test(adminEmail)) {
+    throw new Error('ADMIN_EMAIL must be set to a valid email address before seeding the platform administrator')
+  }
   const adminPassword = process.env.ADMIN_INITIAL_PASSWORD || process.env.DEMO_ADMIN_PASSWORD
-  if (!adminPassword || adminPassword.length < 16) {
-    throw new Error('ADMIN_INITIAL_PASSWORD must be set to a password of at least 16 characters before seeding')
+  if (!adminPassword || adminPassword.length < MINIMUM_PASSWORD_LENGTH) {
+    throw new Error(`ADMIN_INITIAL_PASSWORD must be set to a password of at least ${MINIMUM_PASSWORD_LENGTH} characters before seeding`)
   }
   const hashedPassword = await bcrypt.hash(adminPassword, 12)
 
+  // Upsert on the email only, with an empty update: re-seeding never overwrites an existing
+  // administrator's password or profile. Contact identifiers are written only on first
+  // creation and only when no other account holds them, so unique constraints cannot collide.
+  const existingAdmin = await prisma.user.findUnique({ where: { email: adminEmail } })
+  const mobileNumberTaken = existingAdmin ? false : Boolean(await prisma.user.findUnique({ where: { mobileNumber: '+919876543210' } }))
+  const employeeIdTaken = existingAdmin ? false : Boolean(await prisma.user.findUnique({ where: { employeeId: 'ACA-ADMIN-001' } }))
   const superAdmin = await prisma.user.upsert({
-    where: { email: 'office@andhracricket.com' },
+    where: { email: adminEmail },
     update: {},
     create: {
-      email: 'office@andhracricket.com',
+      email: adminEmail,
       passwordHash: hashedPassword,
       fullName: 'System Administrator',
-      mobileNumber: '+919876543210',
-      designation: 'Super Administrator',
-      department: 'IT Administration',
-      employeeId: 'ACA-ADMIN-001',
+      designation: 'Platform Administrator',
+      department: 'Platform Administration',
+      ...(mobileNumberTaken ? {} : { mobileNumber: '+919876543210' }),
+      ...(employeeIdTaken ? {} : { employeeId: 'ACA-ADMIN-001' }),
       isActive: true,
       mfaEnabled: false,
     },
   })
 
-  // Assign Super Admin role
+  // Assign the platform role to the configured administrator. Keyed on user+role so it
+  // attaches to whoever ADMIN_EMAIL names; it does not move or remove anyone else's roles.
   const superAdminRole = await prisma.role.findUnique({ where: { name: 'SUPER_ADMIN' } })
-  if (superAdminRole) {
-    await prisma.roleAssignment.upsert({
-      where: { id: 'super-admin-assignment' },
-      update: {},
-      create: {
-        id: 'super-admin-assignment',
-        userId: superAdmin.id,
-        roleId: superAdminRole.id,
-        assignedBy: superAdmin.id,
-        scope: 'GLOBAL',
-        isActive: true,
-      },
-    })
+  if (!superAdminRole) {
+    throw new Error('The SUPER_ADMIN role must exist before the platform administrator can be created')
   }
+  await prisma.roleAssignment.upsert({
+    where: { id: `platform-admin:${superAdmin.id}` },
+    update: { roleId: superAdminRole.id, isActive: true, scope: 'GLOBAL', matchId: null },
+    create: {
+      id: `platform-admin:${superAdmin.id}`,
+      userId: superAdmin.id,
+      roleId: superAdminRole.id,
+      assignedBy: superAdmin.id,
+      scope: 'GLOBAL',
+      matchId: null,
+      isActive: true,
+    },
+  })
   console.log('✅ Super Admin user created')
+
+  // ============================================
+  // Sample tenant data (only for an explicitly named tenant)
+  // ============================================
+  // Read and validated before anything is written for it, so an invalid setting leaves no
+  // half-created tenant behind.
+  const seedTenant = readSeedTenantConfig()
+  if (seedTenant) {
+    const seedTenantId = await upsertSeedTenant(seedTenant)
+    // Every write below is scoped to this tenant by the same extension the application uses.
+    await runWithTenantScope({ kind: 'tenant', tenantId: seedTenantId }, () => seedSampleData(seedTenantId, seedTenant))
+    console.log(`✅ Sample data created for tenant ${seedTenant.slug}`)
+  } else {
+    console.log('ℹ️  SEED_TENANT is not set: no sample tenant data was created')
+  }
+
+
+  console.log('🎉 Database seeding completed successfully!')
+}
+
+/**
+ * Sample tenant data: quota templates, organisations, requesters, venues, a match with its
+ * categories, inventory, quotas, workflow and settings.
+ *
+ * It is created for ONE tenant and every row belongs to that tenant. The tenant is named by
+ * SEED_TENANT; there is no default. With SEED_TENANT unset nothing here is created and
+ * nothing is assigned to anyone.
+ */
+async function seedSampleData(tenantId: string, config: SeedTenantConfig): Promise<void> {
+  // ============================================
+  // Create the sample tenant's administrator
+  // ============================================
+  // A user OF THIS TENANT, who owns the sample match and its quota and can sign in to the
+  // tenant. It is never the platform administrator: that account belongs to no tenant and
+  // must not own tenant records. Its credentials come from SEED_TENANT_ADMIN_EMAIL and
+  // SEED_TENANT_ADMIN_PASSWORD, both required, so no default password can exist.
+  const tenantAdmin = await createSampleTenantAdmin(tenantId, config)
 
   // ============================================
   // Create Quota Templates (reusable stakeholder groups)
@@ -335,9 +407,9 @@ async function main() {
 
   for (const template of quotaTemplates) {
     await prisma.quotaTemplate.upsert({
-      where: { name: template.name },
+      where: { tenantId_name: { tenantId, name: template.name } },
       update: { displayName: template.displayName, description: template.description, isActive: true },
-      create: template,
+      create: ownedByTenant(template),
     })
   }
   console.log('✅ Quota templates created')
@@ -366,9 +438,9 @@ async function main() {
   const createdOrgs = []
   for (const org of organisations) {
     const created = await prisma.organisation.upsert({
-      where: { name: org.name },
+      where: { tenantId_name: { tenantId, name: org.name } },
       update: {},
-      create: org,
+      create: ownedByTenant(org),
     })
     createdOrgs.push(created)
   }
@@ -394,7 +466,7 @@ async function main() {
     await prisma.requester.upsert({
       where: { mobileNumber_organisationId: { mobileNumber: req.mobileNumber, organisationId: req.organisationId! } },
       update: {},
-      create: req,
+      create: ownedByTenant(req),
     })
   }
   console.log('✅ Requesters created')
@@ -412,9 +484,9 @@ async function main() {
   const createdVenues = []
   for (const venue of venues) {
     const created = await prisma.venue.upsert({
-      where: { name: venue.name },
+      where: { tenantId_name: { tenantId, name: venue.name } },
       update: {},
-      create: venue,
+      create: ownedByTenant(venue),
     })
     createdVenues.push(created)
   }
@@ -426,11 +498,13 @@ async function main() {
   const matchDate = new Date()
   matchDate.setDate(matchDate.getDate() + 30) // 30 days from now
 
+  // Ids are unique across the whole database, so each tenant's sample records carry the tenant
+  // in their id: a second tenant can be seeded alongside the first without colliding.
   const match = await prisma.match.upsert({
-    where: { id: 'sample-match-1' },
+    where: { id: `sample-match:${tenantId}` },
     update: {},
-    create: {
-      id: 'sample-match-1',
+    create: ownedByTenant({
+      id: `sample-match:${tenantId}`,
       title: 'India vs Australia - 2nd ODI',
       tournament: 'Australia Tour of India 2026',
       format: 'ODI',
@@ -443,11 +517,11 @@ async function main() {
       approvalDeadline: new Date(Date.now() + 27 * 24 * 60 * 60 * 1000),
       allocationDeadline: new Date(Date.now() + 28 * 24 * 60 * 60 * 1000),
       distributionDeadline: new Date(Date.now() + 29 * 24 * 60 * 60 * 1000),
-      matchAdminId: superAdmin.id,
+      matchAdminId: tenantAdmin.id,
       totalInventory: 38000,
       notes: 'High profile international match. Strict protocol for VIP allocations.',
       operationalInstructions: 'All VIP tickets require protocol clearance. Media accreditation through BCCI only.',
-    },
+    }),
   })
   console.log('✅ Sample match created')
 
@@ -457,14 +531,14 @@ async function main() {
   await prisma.matchSession.upsert({
     where: { matchId_sessionName: { matchId: match.id, sessionName: 'MATCH_DAY' } },
     update: {},
-    create: {
+    create: ownedByTenant({
       matchId: match.id,
       sessionName: 'MATCH_DAY',
       sessionDate: matchDate,
       startTime: '13:30',
       endTime: '22:00',
       isActive: true,
-    },
+    }),
   })
 
   // ============================================
@@ -488,7 +562,7 @@ async function main() {
     const created = await prisma.ticketCategory.upsert({
       where: { matchId_name: { matchId: cat.matchId, name: cat.name } },
       update: {},
-      create: cat,
+      create: ownedByTenant(cat),
     })
     createdCategories.push(created)
   }
@@ -499,11 +573,11 @@ async function main() {
     await prisma.ticketValidity.upsert({
       where: { ticketCategoryId_matchSessionId: { ticketCategoryId: cat.id, matchSessionId: (await prisma.matchSession.findFirst({ where: { matchId: match.id } }))!.id } },
       update: {},
-      create: {
+      create: ownedByTenant({
         ticketCategoryId: cat.id,
         matchSessionId: (await prisma.matchSession.findFirst({ where: { matchId: match.id } }))!.id,
         isValid: true,
-      },
+      }),
     })
   }
 
@@ -531,10 +605,10 @@ async function main() {
     await prisma.inventoryPool.upsert({
       where: { id: `inv-${match.id}-${inv.ticketCategoryId}-${inv.standName}-${inv.blockName}` },
       update: {},
-      create: {
+      create: ownedByTenant({
         id: `inv-${match.id}-${inv.ticketCategoryId}-${inv.standName}-${inv.blockName}`,
         ...inv,
-      },
+      }),
     })
   }
   console.log('✅ Inventory pools created')
@@ -543,7 +617,7 @@ async function main() {
   // Create Quota Pools
   // ============================================
   const quotaPools = [
-    { matchId: match.id, name: 'ACA_OFFICIALS', displayName: 'ACA Officials', description: 'Andhra Cricket Association officials and office bearers', ownerId: superAdmin.id, totalAllocation: 5000 },
+    { matchId: match.id, name: 'ACA_OFFICIALS', displayName: 'ACA Officials', description: 'Andhra Cricket Association officials and office bearers', ownerId: tenantAdmin.id, totalAllocation: 5000 },
     { matchId: match.id, name: 'BCCI', displayName: 'BCCI & Visiting Officials', description: 'BCCI officials and visiting cricket board representatives', totalAllocation: 3000 },
     { matchId: match.id, name: 'GOVERNMENT', displayName: 'Government & Protocol', description: 'Government officials, protocol and VVIP', totalAllocation: 4000 },
     { matchId: match.id, name: 'SPONSORS', displayName: 'Sponsors & Commercial Partners', description: 'Official sponsors and commercial partners', totalAllocation: 3000 },
@@ -559,7 +633,7 @@ async function main() {
     const created = await prisma.quotaPool.upsert({
       where: { matchId_name: { matchId: quota.matchId, name: quota.name } },
       update: {},
-      create: quota,
+      create: ownedByTenant(quota),
     })
     createdQuotas.push(created)
   }
@@ -594,7 +668,7 @@ async function main() {
     await prisma.quotaAllocation.upsert({
       where: { quotaPoolId_ticketCategoryId: { quotaPoolId: qa.quotaPoolId, ticketCategoryId: qa.ticketCategoryId } },
       update: {},
-      create: qa,
+      create: ownedByTenant(qa),
     })
   }
   console.log('✅ Quota allocations created')
@@ -603,37 +677,41 @@ async function main() {
   // Create Approval Workflow
   // ============================================
   const workflow = await prisma.approvalWorkflow.upsert({
-    where: { id: 'default-workflow' },
+    where: { id: `default-workflow:${tenantId}` },
     update: {},
-    create: {
-      id: 'default-workflow',
+    create: ownedByTenant({
+      id: `default-workflow:${tenantId}`,
       matchId: match.id,
       name: 'Standard Approval Workflow',
       description: 'Default multi-level approval workflow for ticket requests',
       isDefault: true,
       isActive: true,
-    },
+    }),
   })
 
-  // Get roles for approval steps
-  const approvalAuthRole = await prisma.role.findUnique({ where: { name: 'APPROVAL_AUTHORITY' } })
-  const seniorMgmtRole = await prisma.role.findUnique({ where: { name: 'SENIOR_MANAGEMENT' } })
+  // Roles for the approval steps. Role definitions are platform tables a tenant scope cannot
+  // read, so each is read in the platform scope; a missing role is an error, never a step that
+  // nobody can act on.
+  const approvalAuthRoleId = await requireRoleName('APPROVAL_AUTHORITY')
+  const seniorMgmtRoleId = await requireRoleName('SENIOR_MANAGEMENT')
+  const coordinatorRoleId = await requireRoleName('DEPARTMENT_COORDINATOR')
+  const quotaControllerRoleId = await requireRoleName('QUOTA_CONTROLLER')
 
   const steps = [
-    { workflowId: workflow.id, stepOrder: 1, name: 'Desk Verification', description: 'Initial verification by Request Desk', approverRoleId: approvalAuthRole?.id, minQuantity: 0, maxQuantity: 50, allowPartialApproval: true, allowReturnForClarification: true, allowEscalation: true, timeoutHours: 24 },
-    { workflowId: workflow.id, stepOrder: 2, name: 'Department Coordinator Review', description: 'Review by Department Coordinator', approverRoleId: (await prisma.role.findUnique({ where: { name: 'DEPARTMENT_COORDINATOR' } }))?.id, minQuantity: 0, maxQuantity: 100, allowPartialApproval: true, allowReturnForClarification: true, allowEscalation: true, timeoutHours: 24 },
-    { workflowId: workflow.id, stepOrder: 3, name: 'Quota Controller Check', description: 'Quota availability verification', approverRoleId: (await prisma.role.findUnique({ where: { name: 'QUOTA_CONTROLLER' } }))?.id, minQuantity: 0, allowPartialApproval: true, allowReturnForClarification: true, allowEscalation: true, timeoutHours: 12 },
-    { workflowId: workflow.id, stepOrder: 4, name: 'Senior Authority Approval', description: 'Final approval for high-value requests', approverRoleId: seniorMgmtRole?.id, minQuantity: 100, allowPartialApproval: true, allowReturnForClarification: true, allowEscalation: false, timeoutHours: 48 },
+    { workflowId: workflow.id, stepOrder: 1, name: 'Desk Verification', description: 'Initial verification by Request Desk', approverRoleId: approvalAuthRoleId, minQuantity: 0, maxQuantity: 50, allowPartialApproval: true, allowReturnForClarification: true, allowEscalation: true, timeoutHours: 24 },
+    { workflowId: workflow.id, stepOrder: 2, name: 'Department Coordinator Review', description: 'Review by Department Coordinator', approverRoleId: coordinatorRoleId, minQuantity: 0, maxQuantity: 100, allowPartialApproval: true, allowReturnForClarification: true, allowEscalation: true, timeoutHours: 24 },
+    { workflowId: workflow.id, stepOrder: 3, name: 'Quota Controller Check', description: 'Quota availability verification', approverRoleId: quotaControllerRoleId, minQuantity: 0, allowPartialApproval: true, allowReturnForClarification: true, allowEscalation: true, timeoutHours: 12 },
+    { workflowId: workflow.id, stepOrder: 4, name: 'Senior Authority Approval', description: 'Final approval for high-value requests', approverRoleId: seniorMgmtRoleId, minQuantity: 100, allowPartialApproval: true, allowReturnForClarification: true, allowEscalation: false, timeoutHours: 48 },
   ]
 
   for (const step of steps) {
     await prisma.approvalStepDefinition.upsert({
       where: { id: `step-${workflow.id}-${step.stepOrder}` },
       update: {},
-      create: {
+      create: ownedByTenant({
         id: `step-${workflow.id}-${step.stepOrder}`,
         ...step,
-      },
+      }),
     })
   }
   console.log('✅ Approval workflow created')
@@ -726,9 +804,9 @@ async function main() {
 
   for (const tmpl of templates) {
     await prisma.notificationTemplate.upsert({
-      where: { key: tmpl.key },
+      where: { tenantId_key: { tenantId, key: tmpl.key } },
       update: {},
-      create: tmpl,
+      create: ownedByTenant(tmpl),
     })
   }
   console.log('✅ Notification templates created')
@@ -737,8 +815,10 @@ async function main() {
   // Create System Settings
   // ============================================
   const settings = [
-    { key: 'app.name', value: 'ACA TicketOps', category: 'General', description: 'Application name', isPublic: true },
-    { key: 'app.organization', value: 'Andhra Cricket Association', category: 'General', description: 'Organization name', isPublic: true },
+    { key: 'app.name', value: 'Behindplay', category: 'General', description: 'Application name', isPublic: true },
+    // Tenant-neutral by default: the product's own name, not any one organisation. A deployment
+    // sets its organisation here. (An already-seeded database keeps the value it was given.)
+    { key: 'app.organization', value: 'Behindplay', category: 'General', description: 'Organization name', isPublic: true },
     { key: 'app.timezone', value: 'Asia/Kolkata', category: 'General', description: 'Default timezone', isPublic: true },
     { key: 'request.max_quantity_per_category', value: '100', category: 'Requests', description: 'Maximum tickets per category per request', isPublic: false, dataType: 'NUMBER' },
     { key: 'request.max_total_quantity', value: '500', category: 'Requests', description: 'Maximum total tickets per request', isPublic: false, dataType: 'NUMBER' },
@@ -756,17 +836,119 @@ async function main() {
 
   for (const setting of settings) {
     await prisma.systemSetting.upsert({
-      where: { key: setting.key },
+      where: { tenantId_key: { tenantId, key: setting.key } },
       update: {},
-      create: setting,
+      create: ownedByTenant(setting),
     })
   }
   console.log('✅ System settings created')
-
-  console.log('🎉 Database seeding completed successfully!')
 }
 
-main()
+/** The sample tenant, as named by the environment. */
+interface SeedTenantConfig {
+  readonly slug: string
+  readonly name: string
+  readonly adminEmail: string
+  readonly adminPassword: string
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const MINIMUM_PASSWORD_LENGTH = 16
+
+/**
+ * Reads the sample-tenant configuration. Pure: nothing is read from or written to the database,
+ * so every setting is validated before the seed changes anything. A failed seed therefore
+ * leaves nothing behind, not even the tenant.
+ *
+ * Returns null when no sample tenant was named.
+ */
+function readSeedTenantConfig(): SeedTenantConfig | null {
+  const raw = (process.env.SEED_TENANT ?? '').trim()
+  if (!raw) return null
+  const separator = raw.indexOf(':')
+  if (separator < 1 || separator === raw.length - 1) {
+    throw new Error('SEED_TENANT must be \'<slug>:<display name>\', for example \'demo:Demo Association\'')
+  }
+  const slug = raw.slice(0, separator).toLowerCase()
+  const name = raw.slice(separator + 1).trim()
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 63) {
+    throw new Error('SEED_TENANT slug must be lowercase letters, digits and single hyphens (a subdomain label)')
+  }
+  const adminEmail = (process.env.SEED_TENANT_ADMIN_EMAIL ?? '').trim().toLowerCase()
+  if (!EMAIL_PATTERN.test(adminEmail)) {
+    throw new Error('SEED_TENANT_ADMIN_EMAIL must be set to a valid email address when SEED_TENANT is set')
+  }
+  const adminPassword = process.env.SEED_TENANT_ADMIN_PASSWORD ?? ''
+  if (adminPassword.length < MINIMUM_PASSWORD_LENGTH) {
+    throw new Error(`SEED_TENANT_ADMIN_PASSWORD must be set to a password of at least ${MINIMUM_PASSWORD_LENGTH} characters when SEED_TENANT is set`)
+  }
+  return { slug, name, adminEmail, adminPassword }
+}
+
+/** Creates (or finds) the tenant itself. Platform table, so it runs in the platform scope. */
+async function upsertSeedTenant(config: SeedTenantConfig): Promise<string> {
+  const tenant = await prisma.tenant.upsert({
+    where: { slug: config.slug },
+    update: {},
+    create: { slug: config.slug, name: config.name, domain: config.slug, branding: {} },
+  })
+  return tenant.id
+}
+
+/**
+ * The administrator of the sample tenant: a user of that tenant with the MATCH_ADMIN role.
+ *
+ * SEED_TENANT_ADMIN_EMAIL and SEED_TENANT_ADMIN_PASSWORD are required whenever SEED_TENANT
+ * is set. A missing or weak value is an error rather than a silent default.
+ *
+ * Accounts and role grants are platform tables, so this runs in the platform scope; the only
+ * tenant-owned thing it touches is the account itself, which it places in `tenantId`.
+ */
+async function createSampleTenantAdmin(tenantId: string, config: SeedTenantConfig): Promise<{ id: string }> {
+  const email = config.adminEmail
+  return runWithTenantScope({ kind: 'platform' }, async () => {
+    // Upsert on the email with an empty update: re-seeding never overwrites an existing
+    // administrator's password or profile.
+    const admin = await prisma.user.upsert({
+      where: { email },
+      update: {},
+      create: {
+        email,
+        passwordHash: await bcrypt.hash(config.adminPassword, 12),
+        fullName: 'Sample Tenant Administrator',
+        isActive: true,
+        mfaEnabled: false,
+        tenantId,
+      },
+    })
+    if (admin.tenantId !== tenantId) {
+      throw new Error(`SEED_TENANT_ADMIN_EMAIL (${email}) already belongs to another tenant or to the platform; use a different address`)
+    }
+    const role = await prisma.role.findUnique({ where: { name: 'MATCH_ADMIN' }, select: { id: true } })
+    if (!role) throw new Error('The MATCH_ADMIN role must exist before the sample tenant administrator can be created')
+    await prisma.roleAssignment.upsert({
+      where: { id: `sample-tenant-admin:${admin.id}` },
+      update: {},
+      create: { id: `sample-tenant-admin:${admin.id}`, userId: admin.id, roleId: role.id, assignedBy: admin.id, scope: 'GLOBAL', matchId: null, isActive: true },
+    })
+    return { id: admin.id }
+  })
+}
+
+async function requireRoleName(name: string): Promise<string> {
+  // The read is awaited INSIDE the platform scope. Returning the bare Prisma promise would let
+  // the scope end before the query runs, so it would execute in the surrounding tenant scope
+  // and be refused as a platform table.
+  const role = await runWithTenantScope({ kind: 'platform' }, async () => prisma.role.findUnique({ where: { name }, select: { id: true, name: true } }))
+  if (!role) throw new Error(`The ${name} role must exist before sample data can be created`)
+  return role.id
+}
+
+
+// The bootstrap creates the platform itself: permissions, roles, the platform administrator and
+// the list of tenants. Those are platform tables, so it runs in the platform scope. Sample data
+// then replaces that with the narrower scope of the one tenant it belongs to.
+runWithTenantScope({ kind: 'platform' }, main)
   .catch((e) => {
     console.error('❌ Seeding failed:', e)
     process.exit(1)

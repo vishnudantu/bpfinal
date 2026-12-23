@@ -28,7 +28,7 @@ interface Venue {
 const emptyForm = { name: "", shortName: "", city: "", state: "", country: "India", capacity: "" }
 
 export default function VenuesPage() {
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const { toast } = useToast()
   const [venues, setVenues] = React.useState<Venue[]>([])
   const [loading, setLoading] = React.useState(true)
@@ -40,8 +40,8 @@ export default function VenuesPage() {
   const [formError, setFormError] = React.useState("")
   const [deleting, setDeleting] = React.useState<Venue | null>(null)
   const [attempt, setAttempt] = React.useState(0)
-  const canWrite = Boolean(user?.permissions.includes("matches:write"))
-  const canDelete = Boolean(user?.roles?.includes("SUPER_ADMIN"))
+  const canWrite = Boolean(session?.permissions.includes("matches:write"))
+  const canDelete = Boolean(session?.roles?.includes("SUPER_ADMIN"))
 
   React.useEffect(() => {
     if (sessionLoading) return

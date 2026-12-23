@@ -1,0 +1,32 @@
+# Behind The Play — staging
+#
+# Host-level Caddy site for the staging deployment. Caddy terminates TLS for the staging
+# hostnames and proxies to the Compose-published application port on loopback only.
+#
+# Tenant hostnames:   <tenant>.staging.behindplay.com
+# Platform hostname:  staging.behindplay.com
+#
+# `Host` is rewritten to the name the public requested, which is what the application resolves
+# the tenant from. It never trusts X-Forwarded-Host, so the header is dropped here as well.
+
+staging.behindplay.com, *.staging.behindplay.com {
+	encode zstd gzip
+
+	log {
+		output file /srv/behindtheplay/staging/logs/caddy-access.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+		format json
+	}
+
+	reverse_proxy 127.0.0.1:3001 {
+		header_up -X-Forwarded-Host
+		header_up X-Forwarded-Proto {scheme}
+	}
+
+	header {
+		# The application sets its own Content-Security-Policy and friends; nothing is added here.
+		-Server
+	}
+}

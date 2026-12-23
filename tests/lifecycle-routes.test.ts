@@ -1,5 +1,6 @@
+import { runInSessionScope } from '../src/lib/tenant-context'
 import { NextRequest } from 'next/server'
-import type { SessionPayload } from '../src/lib/auth'
+import type { SessionPayload } from '../src/lib/auth-server'
 
 const getSessionMock = jest.fn<Promise<SessionPayload | null>, []>()
 const prismaMock = {
@@ -10,8 +11,10 @@ const prismaMock = {
   $transaction: jest.fn(),
 }
 
-jest.mock('../src/lib/auth', () => ({
+jest.mock('../src/lib/auth-server', () => ({
   getSession: getSessionMock,
+  withSessionScope: (fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => runInSessionScope(session, () => fn(session))),
+  withSessionOr: (fallback: unknown, fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => (session ? runInSessionScope(session, () => fn(session)) : fallback)),
   hasPermission: (permissions: string[], required: string | string[]) =>
     (Array.isArray(required) ? required : [required]).every((permission) => permissions.includes(permission)),
   hasRole: (roles: string[], required: string | string[]) =>
@@ -25,7 +28,7 @@ import { POST as requestsPost } from '../src/app/api/requests/route'
 
 const session: SessionPayload = {
   userId: 'user-1', email: 'operator@example.test', fullName: 'Operator',
-  roles: ['APPROVER'], permissions: ['approvals:read', 'approvals:decide', 'distribution:write', 'distribution:issue', 'requests:write'],
+  roles: ['APPROVER'], permissions: ['approvals:read', 'approvals:decide', 'distribution:write', 'distribution:issue', 'requests:write'], tenantId: 'tenant-1', tenantBranding: null
 }
 
 function request(body: object): NextRequest {
@@ -59,6 +62,7 @@ describe('approval queue route', () => {
     getSessionMock.mockResolvedValueOnce({
       userId: 'admin-1', email: 'admin@example.test', fullName: 'Super Admin',
       roles: ['SUPER_ADMIN'], permissions: ['approvals:read', 'approvals:decide', 'approvals:escalate'],
+      tenantId: null, tenantBranding: null,
     })
     const response = await approvalsGet(new NextRequest('http://localhost/api/approvals'))
     expect(response.status).toBe(200)

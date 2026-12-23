@@ -8,12 +8,12 @@ import { useSession } from "@/hooks/use-session"
 
 export function BottomNav() {
   const pathname = usePathname()
-  const { user } = useSession()
+  const { session } = useSession()
   const items = [
     { href: "/dashboard", label: "Home", icon: LayoutDashboard },
-    ...(user?.permissions.includes("requests:read") ? [{ href: "/requests", label: "Requests", icon: FileText }] : []),
-    ...(user?.permissions.includes("approvals:read") ? [{ href: "/approvals", label: "Approvals", icon: ClipboardList }] : []),
-    ...(user?.permissions.includes("distribution:read") ? [{ href: "/gate-scan", label: "Scan", icon: QrCode }] : []),
+    ...(session?.permissions.includes("requests:read") ? [{ href: "/requests", label: "Requests", icon: FileText }] : []),
+    ...(session?.permissions.includes("approvals:read") ? [{ href: "/approvals", label: "Approvals", icon: ClipboardList }] : []),
+    ...(session?.permissions.includes("distribution:read") ? [{ href: "/gate-scan", label: "Scan", icon: QrCode }] : []),
     { href: "/profile", label: "Profile", icon: User },
   ]
 

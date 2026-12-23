@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { hasPermission } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
 import { sendNotification } from '@/lib/notifications'
+import { BRAND_NAME } from '@/lib/brand'
 
 const testSchema = z.object({ channel: z.enum(['EMAIL', 'SMS', 'WHATSAPP']) }).strict()
 
@@ -18,8 +19,8 @@ export const POST = withApiHandler(async (request: NextRequest, session) => {
   await sendNotification({
     recipientId: session.userId,
     channel,
-    subject: 'ACA TicketOps delivery test',
-    body: `This is a test ${channel.toLowerCase()} notification from ACA TicketOps at ${new Date().toISOString()}.`,
+    subject: `${BRAND_NAME} delivery test`,
+    body: `This is a test ${channel.toLowerCase()} notification from ${BRAND_NAME} at ${new Date().toISOString()}.`,
   })
   const log = await prisma.notificationLog.findFirst({
     where: { recipientId: session.userId, channel },

@@ -1,4 +1,6 @@
 import { prisma } from '@/lib/prisma'
+import { ownedByTenant } from '@/lib/tenant-context'
+import { recordAudit } from '@/lib/audit'
 import { parseQrPayload, type TicketQrPayload } from '@/lib/qr'
 
 export type ScanResult =
@@ -89,7 +91,7 @@ export async function verifyAndRecordScan(
   // Record successful scan
   const scanNumber = `SCN-${new Date().getUTCFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`
   await prisma.gateScan.create({
-    data: {
+    data: ownedByTenant({
       scanNumber,
       matchId,
       serialId: serialRecord.id,
@@ -98,25 +100,24 @@ export async function verifyAndRecordScan(
       deviceInfo,
       location,
       rawPayload: rawPayload.slice(0, 500),
-    },
+    }),
   })
 
   // Audit event (SEC-02: every security-relevant action logged with user context)
-  await prisma.auditEvent.create({
-    data: {
-      userId: scannedById,
-      matchId,
-      entityType: 'GATE_SCAN',
-      entityId: serialRecord.id,
-      action: 'SCAN_VALID',
-      severity: 'INFO',
-      newValues: JSON.stringify({
-        scanNumber,
-        serialNumber: serialRecord.serialNumber,
-        location,
-        deviceInfo,
-      }),
-    },
+  await recordAudit(prisma, {
+    userId: scannedById,
+    matchId,
+    entityType: 'GATE_SCAN',
+    entityId: serialRecord.id,
+    action: 'SCAN_VALID',
+    severity: 'INFO',
+    newValues: JSON.stringify({
+      scanNumber,
+      serialNumber: serialRecord.serialNumber,
+      location,
+      deviceInfo,
+    }),
+    changedFields: [],
   })
 
   return {
@@ -161,7 +162,7 @@ export async function recordFailedScan(
     // Serial could not be resolved (malformed or unknown payload). Record the
     // attempt with a null serialId so the audit trail still captures it.
     await prisma.gateScan.create({
-      data: {
+      data: ownedByTenant({
         scanNumber,
         matchId,
         serialId: null,
@@ -171,24 +172,23 @@ export async function recordFailedScan(
         location,
         notes: reason,
         rawPayload: rawPayload.slice(0, 500),
-      },
+      }),
     })
-    await prisma.auditEvent.create({
-      data: {
-        userId: scannedById,
-        matchId,
-        entityType: 'GATE_SCAN',
-        entityId: 'unresolved',
-        action: `SCAN_${status}`,
-        severity: 'WARNING',
-        newValues: JSON.stringify({ scanNumber, result: status, reason, location, deviceInfo }),
-      },
+    await recordAudit(prisma, {
+      userId: scannedById,
+      matchId,
+      entityType: 'GATE_SCAN',
+      entityId: 'unresolved',
+      action: `SCAN_${status}`,
+      severity: 'WARNING',
+      newValues: JSON.stringify({ scanNumber, result: status, reason, location, deviceInfo }),
+      changedFields: [],
     })
     return
   }
 
   await prisma.gateScan.create({
-    data: {
+    data: ownedByTenant({
       scanNumber,
       matchId,
       serialId,
@@ -198,18 +198,17 @@ export async function recordFailedScan(
       location,
       notes: reason,
       rawPayload: rawPayload.slice(0, 500),
-    },
+    }),
   })
-  await prisma.auditEvent.create({
-    data: {
-      userId: scannedById,
-      matchId,
-      entityType: 'GATE_SCAN',
-      entityId: serialId,
-      action: `SCAN_${status}`,
-      severity: 'WARNING',
-      newValues: JSON.stringify({ scanNumber, result: status, reason, location, deviceInfo }),
-    },
+  await recordAudit(prisma, {
+    userId: scannedById,
+    matchId,
+    entityType: 'GATE_SCAN',
+    entityId: serialId,
+    action: `SCAN_${status}`,
+    severity: 'WARNING',
+    newValues: JSON.stringify({ scanNumber, result: status, reason, location, deviceInfo }),
+    changedFields: [],
   })
 }
 

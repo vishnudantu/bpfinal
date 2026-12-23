@@ -1,50 +1,47 @@
-"use client"
+'use client'
 
-import { useState, useEffect } from "react"
-
-import type { SessionPayload } from "@/lib/auth-core"
-
-export { SessionPayload }
+import { useState, useEffect, useCallback } from 'react'
+import type { SessionPayload } from '@/lib/auth-client'
 
 export function useSession() {
-  const [user, setUser] = useState<SessionPayload | null>(null)
+  const [session, setSession] = useState<SessionPayload | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const fetchSession = async () => {
+    async function fetchSession() {
       try {
-        const res = await fetch("/api/auth/session")
-        if (res.ok) {
-          const data = await res.json()
-          setUser(data)
+        const response = await fetch('/api/auth/session')
+        if (response.ok) {
+          const data = await response.json()
+          setSession(data.session)
         } else {
-          setUser(null)
+          setSession(null)
         }
-      } catch {
-        setUser(null)
+      } catch (error) {
+        console.error('Failed to fetch session:', error)
+        setSession(null)
       } finally {
         setLoading(false)
       }
     }
+
     fetchSession()
   }, [])
 
-  const refresh = async () => {
-    setLoading(true)
+  const refresh = useCallback(async () => {
     try {
-      const res = await fetch("/api/auth/session")
-      if (res.ok) {
-        const data = await res.json()
-        setUser(data)
+      const response = await fetch('/api/auth/session')
+      if (response.ok) {
+        const data = await response.json()
+        setSession(data.session)
       } else {
-        setUser(null)
+        setSession(null)
       }
-    } catch {
-      setUser(null)
-    } finally {
-      setLoading(false)
+    } catch (error) {
+      console.error('Failed to refresh session:', error)
+      setSession(null)
     }
-  }
+  }, [])
 
-  return { user, loading, refresh }
+  return { session, user: session, loading, refresh }
 }

@@ -1,8 +1,10 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { hasPermission, hasRole } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission, hasRole } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
+import { recordAudit } from '@/lib/audit'
+import { requireTenantScope } from '@/lib/tenant-context'
 
 interface Context { params: Promise<{ id: string }> }
 const categoryUpdateSchema = z.object({
@@ -23,12 +25,12 @@ export const PATCH = withApiHandler<Context>(async (request, session, context) =
   if (!current) return NextResponse.json({ error: 'Ticket category not found' }, { status: 404 })
   const category = await prisma.$transaction(async (tx) => {
     const updated = await tx.ticketCategory.update({ where: { id }, data })
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, matchId: current.matchId, entityType: 'TICKET_CATEGORY', entityId: id, action: 'UPDATE',
       oldValues: JSON.stringify({ displayName: current.displayName, isActive: current.isActive }),
       newValues: JSON.stringify({ displayName: updated.displayName, isActive: updated.isActive }),
       changedFields: Object.keys(data),
-    } })
+    })
     return updated
   })
   return NextResponse.json({ success: true, category })
@@ -37,6 +39,9 @@ export const PATCH = withApiHandler<Context>(async (request, session, context) =
 export const DELETE = withApiHandler<Context>(async (_request, session, context) => {
   if (!context) return NextResponse.json({ error: 'Category ID required' }, { status: 400 })
   if (!hasRole(session.roles, 'SUPER_ADMIN')) return NextResponse.json({ error: 'Only a super administrator can delete records' }, { status: 403 })
+  // Deleting a tenant's records is tenant administration. It is refused in the platform
+  // scope, where it would reach every tenant's rows and an id could name any tenant's record.
+  requireTenantScope()
   const id = z.string().trim().min(1).max(200).parse((await context.params).id)
   const current = await prisma.ticketCategory.findUnique({ where: { id }, select: { id: true, matchId: true, displayName: true } })
   if (!current) return NextResponse.json({ error: 'Ticket category not found' }, { status: 404 })
@@ -51,10 +56,10 @@ export const DELETE = withApiHandler<Context>(async (_request, session, context)
   }
   await prisma.$transaction(async (tx) => {
     await tx.ticketCategory.delete({ where: { id } })
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, matchId: current.matchId, entityType: 'TICKET_CATEGORY', entityId: id, action: 'DELETE',
       oldValues: JSON.stringify(current), changedFields: ['id', 'displayName'],
-    } })
+    })
   })
   return NextResponse.json({ success: true })
 })

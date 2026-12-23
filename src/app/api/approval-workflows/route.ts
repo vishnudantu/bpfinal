@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { hasPermission } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
 import { workflowStepsSchema } from '@/lib/validation'
+import { recordAudit } from '@/lib/audit'
+import { ownedByTenant } from '@/lib/tenant-context'
 
 const workflowUpsertSchema = z.object({
   matchId: z.string().trim().min(1).max(100),
@@ -44,17 +46,19 @@ export const POST = withApiHandler(async (request: NextRequest, session) => {
     }
     if (data.isDefault) await tx.approvalWorkflow.updateMany({ where: { matchId: data.matchId, isDefault: true }, data: { isDefault: false } })
     const workflow = await tx.approvalWorkflow.create({
-      data: {
+      data: ownedByTenant({
         matchId: data.matchId, name: data.name, description: data.description, isDefault: data.isDefault,
+        // A nested create derives its tenant from the parent through the composite foreign key;
+        // the child must not be given one.
         steps: { create: data.steps },
-      },
+      }),
       include: { steps: { orderBy: { stepOrder: 'asc' }, include: { approverRole: true } } },
     })
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, matchId: data.matchId, entityType: 'APPROVAL_WORKFLOW', entityId: workflow.id, action: 'CREATE',
       newValues: JSON.stringify({ name: data.name, steps: data.steps.map((step) => ({ order: step.stepOrder, name: step.name, roleId: step.approverRoleId })) }),
       changedFields: ['name', 'steps'],
-    } })
+    })
     return workflow
   })
   if (!result) return NextResponse.json({ error: 'Match not found' }, { status: 404 })

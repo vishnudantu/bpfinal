@@ -1,0 +1,249 @@
+"use client"
+
+import * as React from "react"
+import { Plus, ClipboardList } from "lucide-react"
+import { z } from "zod"
+import { useSession } from "@/hooks/use-session"
+import { MainLayout } from "@/components/layout/main-layout"
+import { PageHeader } from "@/components/operations/page-header"
+import { DataState, EmptyState, TableSkeleton } from "@/components/operations/data-state"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { formatDate } from "@/lib/utils"
+
+interface FixtureRef { id: string; round: string | null; edition: { label: string; competition: { name: string } } }
+interface TeamRef { id: string; code: string; name: string }
+interface Scorecard {
+  id: string
+  format: string
+  opposition: string | null
+  venue: string | null
+  playedOn: string
+  status: string
+  source: string
+  fixture: FixtureRef | null
+  team: TeamRef | null
+  _count: { battingLines: number; bowlingLines: number; fieldingLines: number }
+}
+
+const FORMAT_LABEL: Record<string, string> = { RED_BALL: "Red ball", ONE_DAY: "One-day", T20: "T20" }
+const STATUS_LABEL: Record<string, { label: string; variant: "success" | "info" | "warning" }> = {
+  DRAFT: { label: "Draft", variant: "warning" },
+  SUBMITTED: { label: "Submitted", variant: "info" },
+  SIGNED_OFF: { label: "Signed off", variant: "success" },
+}
+
+// A batting line in CSV form: "personId,runs,balls,status,fours,sixes".
+// The person id is selected from the people list; here a simple text entry is kept for the
+// prototype, with the server validating person ids.
+const formSchema = z.object({
+  format: z.enum(["RED_BALL", "ONE_DAY", "T20"]),
+  opposition: z.string().trim().max(120).optional(),
+  venue: z.string().trim().max(120).optional(),
+  playedOn: z.string().trim().min(1),
+  source: z.enum(["SCORER", "CSV", "CONNECTOR"]),
+  externalId: z.string().trim().max(120).optional(),
+  batting: z.string().trim().optional(),
+  bowling: z.string().trim().optional(),
+})
+
+function parseBatting(text: string) {
+  if (!text.trim()) return []
+  return text.trim().split("\n").map((line) => {
+    const [personId, runs, balls, status] = line.split(",").map((s) => s.trim())
+    return { personId, runs: Number(runs), ballsFaced: Number(balls), battingStatus: status || "OUT" }
+  })
+}
+
+function parseBowling(text: string) {
+  if (!text.trim()) return []
+  return text.trim().split("\n").map((line) => {
+    const [personId, legalBalls, runs, wickets] = line.split(",").map((s) => s.trim())
+    return { personId, legalBalls: Number(legalBalls), runsConceded: Number(runs), wickets: Number(wickets) }
+  })
+}
+
+export default function ScorecardsPage() {
+  const { session } = useSession()
+  const [scorecards, setScorecards] = React.useState<Scorecard[]>([])
+  const [people, setPeople] = React.useState<Array<{ id: string; fullName: string }>>([])
+  const [loading, setLoading] = React.useState(true)
+  const [error, setError] = React.useState("")
+  const [reloadKey, setReloadKey] = React.useState(0)
+  const [open, setOpen] = React.useState(false)
+  const [form, setForm] = React.useState({ format: "ONE_DAY" as const, opposition: "", venue: "", playedOn: "", source: "SCORER" as const, externalId: "", batting: "", bowling: "" })
+  const [formError, setFormError] = React.useState("")
+  const [saving, setSaving] = React.useState(false)
+
+  const canRead = Boolean(session?.permissions.includes("selection:read"))
+  const canWrite = Boolean(session?.permissions.includes("selection:write"))
+
+  React.useEffect(() => {
+    if (!canRead) return
+    let active = true
+    setLoading(true)
+    Promise.all([
+      fetch("/api/scorecards", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("scorecards"))),
+      fetch("/api/selection/people", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("people"))),
+    ])
+      .then(([s, p]) => { if (active) { setScorecards(s.scorecards ?? []); setPeople(p.people ?? []); setError("") } })
+      .catch((err) => { if (active) setError(err.message) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [canRead, reloadKey])
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    setFormError("")
+    const parsed = formSchema.safeParse(form)
+    if (!parsed.success) { setFormError(parsed.error.issues[0]?.message ?? "Invalid input"); return }
+    setSaving(true)
+    try {
+      const body = {
+        format: parsed.data.format,
+        opposition: parsed.data.opposition || undefined,
+        venue: parsed.data.venue || undefined,
+        playedOn: parsed.data.playedOn,
+        source: parsed.data.source,
+        externalId: parsed.data.externalId || undefined,
+        batting: parseBatting(parsed.data.batting ?? ""),
+        bowling: parseBowling(parsed.data.bowling ?? ""),
+      }
+      const res = await fetch("/api/scorecards", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      const payload = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(payload?.error ?? "Unable to create scorecard")
+      setOpen(false)
+      setForm({ format: "ONE_DAY", opposition: "", venue: "", playedOn: "", source: "SCORER", externalId: "", batting: "", bowling: "" })
+      setReloadKey((k) => k + 1)
+    } catch (err) { setFormError(err instanceof Error ? err.message : "Unable to create scorecard") } finally { setSaving(false) }
+  }
+
+  const selectClass = "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+
+  return (
+    <MainLayout>
+      <PageHeader
+        eyebrow="Cricket · Performance"
+        title="Scorecards"
+        description="Signed match scorecards are the source of every performance figure the selection screen compares."
+        actions={canWrite && <Button onClick={() => setOpen(true)}><Plus className="mr-2 h-4 w-4" aria-hidden="true" /> Record scorecard</Button>}
+        onRefresh={() => setReloadKey((k) => k + 1)}
+        refreshing={loading}
+      />
+      <Card className="mt-6">
+        <CardContent className="p-0">
+          <DataState loading={loading} error={error} onRetry={() => setReloadKey((k) => k + 1)} skeleton={<TableSkeleton rows={5} />}>
+            {scorecards.length === 0 ? (
+              <EmptyState icon={<ClipboardList className="h-8 w-8" />} title="No scorecards yet" description={canWrite ? "Record the first scorecard to begin building player evidence." : "No scorecards have been recorded."} />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Format</TableHead>
+                    <TableHead>Opposition</TableHead>
+                    <TableHead>Lines</TableHead>
+                    <TableHead>Source</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {scorecards.map((s) => {
+                    const st = STATUS_LABEL[s.status] ?? { label: s.status, variant: "info" as const }
+                    const totalLines = s._count.battingLines + s._count.bowlingLines + s._count.fieldingLines
+                    return (
+                      <TableRow key={s.id}>
+                        <TableCell className="text-muted-foreground">{formatDate(s.playedOn)}</TableCell>
+                        <TableCell><Badge variant="purple">{FORMAT_LABEL[s.format] ?? s.format}</Badge></TableCell>
+                        <TableCell className="font-medium">{s.opposition ?? (s.fixture ? `${s.fixture.edition.competition.name} · ${s.fixture.edition.label}` : "—")}</TableCell>
+                        <TableCell className="text-muted-foreground">{totalLines} lines</TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground">{s.source}</TableCell>
+                        <TableCell><Badge variant={st.variant}>{st.label}</Badge></TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </DataState>
+        </CardContent>
+      </Card>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Record scorecard</DialogTitle>
+            <DialogDescription>Enter the match figures. Lines are comma-separated per row; the player id is the person record id shown on the People page.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submit} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="format">Format</Label>
+                <select id="format" value={form.format} onChange={(e) => setForm({ ...form, format: e.target.value as typeof form.format })} className={selectClass}>
+                  <option value="RED_BALL">Red ball</option>
+                  <option value="ONE_DAY">One-day</option>
+                  <option value="T20">T20</option>
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="playedOn">Date</Label>
+                <Input id="playedOn" type="date" value={form.playedOn} onChange={(e) => setForm({ ...form, playedOn: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="opposition">Opposition</Label>
+                <Input id="opposition" value={form.opposition} onChange={(e) => setForm({ ...form, opposition: e.target.value })} placeholder="Andhra U19 XI" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="venue">Venue</Label>
+                <Input id="venue" value={form.venue} onChange={(e) => setForm({ ...form, venue: e.target.value })} placeholder="ACA–VDCA Stadium" />
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="source">Source</Label>
+                <select id="source" value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value as typeof form.source })} className={selectClass}>
+                  <option value="SCORER">Scorer entry</option>
+                  <option value="CSV">CSV import</option>
+                  <option value="CONNECTOR">Approved connector</option>
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="externalId">External identifier</Label>
+                <Input id="externalId" value={form.externalId} onChange={(e) => setForm({ ...form, externalId: e.target.value })} placeholder="cric-1234 (rejects duplicates)" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="batting">Batting lines (personId, runs, balls, OUT|NOT_OUT)</Label>
+              <Textarea id="batting" value={form.batting} onChange={(e) => setForm({ ...form, batting: e.target.value })} placeholder={`${people[0]?.id ?? "personId"},84,91,NOT_OUT`} rows={3} className="font-mono text-xs" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="bowling">Bowling lines (personId, legalBalls, runs, wickets)</Label>
+              <Textarea id="bowling" value={form.bowling} onChange={(e) => setForm({ ...form, bowling: e.target.value })} placeholder={`${people[0]?.id ?? "personId"},60,42,3`} rows={3} className="font-mono text-xs" />
+            </div>
+            {people.length > 0 && (
+              <details className="rounded-md border p-2 text-xs text-muted-foreground">
+                <summary className="cursor-pointer font-medium">Available player ids</summary>
+                <ul className="mt-2 space-y-1">
+                  {people.slice(0, 20).map((p) => <li key={p.id}><span className="font-mono">{p.id.slice(0, 12)}</span> · {p.fullName}</li>)}
+                </ul>
+              </details>
+            )}
+            {formError && <p className="text-sm text-destructive">{formError}</p>}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={saving}>{saving ? "Recording…" : "Record scorecard"}</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </MainLayout>
+  )
+}

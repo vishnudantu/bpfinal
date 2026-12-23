@@ -1,0 +1,96 @@
+"use client"
+
+import * as React from "react"
+import Link from "next/link"
+import { Building2, UserPlus } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { formatDate } from "@/lib/utils"
+
+interface TenantSummary {
+  id: string
+  name: string
+  slug: string
+  domain: string
+  isActive: boolean
+  createdAt: string
+  deactivatedAt: string | null
+  _count: { users: number }
+}
+
+/**
+ * The full tenant directory for the platform operator. A tenant session never reaches this:
+ * the page's shell (platform/layout) and the API both require the platform administrator, and
+ * the Tenant table is closed to tenants at the data layer.
+ */
+export default function PlatformTenantsPage() {
+  const [tenants, setTenants] = React.useState<TenantSummary[]>([])
+  const [loading, setLoading] = React.useState(true)
+  const [error, setError] = React.useState("")
+
+  React.useEffect(() => {
+    let active = true
+    setLoading(true)
+    fetch("/api/platform/tenants", { cache: "no-store" })
+      .then((r) => { if (!r.ok) throw new Error("Unable to load tenants"); return r.json() })
+      .then((d) => { if (active) { setTenants(d.tenants ?? []); setError("") } })
+      .catch((e) => { if (active) setError(e.message) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-cyan">Platform</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">Tenants</h1>
+          <p className="mt-1 max-w-2xl text-sm text-white/60">
+            Every organisation hosted on this platform, with its address and account count.
+          </p>
+        </div>
+        <Button asChild className="bg-brand-cyan text-brand-ink hover:bg-brand-cyan/90">
+          <Link href="/platform/onboard"><UserPlus className="mr-2 h-4 w-4" aria-hidden="true" /> Onboard a tenant</Link>
+        </Button>
+      </header>
+
+      <Card className="border-white/10 bg-[#10101f] shadow-none">
+        <CardHeader>
+          <CardTitle className="text-white">Tenant directory</CardTitle>
+          <CardDescription className="text-white/50">{loading ? "Loading…" : `${tenants.length} tenant${tenants.length === 1 ? "" : "s"}`}</CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          {error ? (
+            <p className="p-6 text-sm text-destructive">{error}</p>
+          ) : loading ? (
+            <p className="p-6 text-sm text-white/50">Loading tenants…</p>
+          ) : tenants.length === 0 ? (
+            <div className="p-6 text-sm text-white/50">No tenants yet.</div>
+          ) : (
+            <ul className="divide-y divide-white/10">
+              {tenants.map((t) => (
+                <li key={t.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/5 text-brand-cyan">
+                      <Building2 className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-white">{t.name}</p>
+                      <p className="truncate font-mono text-xs text-white/40">{t.slug}.behindplay.com</p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-4">
+                    <span className="text-xs text-white/40">{t._count.users} users</span>
+                    <span className="hidden text-xs text-white/40 sm:block">Since {formatDate(t.createdAt)}</span>
+                    <Badge variant={t.isActive ? "success" : "secondary"}>{t.isActive ? "Active" : "Disabled"}</Badge>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

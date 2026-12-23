@@ -1,3 +1,4 @@
+import { runInSessionScope } from '../src/lib/tenant-context'
 import { NextRequest } from 'next/server'
 import type { SessionPayload } from '../src/lib/auth-core'
 
@@ -19,9 +20,9 @@ const prismaMock = {
 jest.mock('../src/lib/prisma', () => ({ prisma: prismaMock }))
 
 const getSessionMock = jest.fn<Promise<SessionPayload | null>, []>()
-jest.mock('../src/lib/auth', () => ({
-  ...jest.requireActual('../src/lib/auth'),
-  getSession: getSessionMock,
+jest.mock('../src/lib/auth-server', () => ({
+  ...jest.requireActual('../src/lib/auth-server'),
+  getSession: getSessionMock, withSessionScope: (fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => runInSessionScope(session, () => fn(session))), withSessionOr: (fallback: unknown, fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => (session ? runInSessionScope(session, () => fn(session)) : fallback)),
 }))
 
 import { DELETE as deleteMatch } from '../src/app/api/matches/[id]/route'
@@ -30,11 +31,11 @@ import { PATCH as patchQuota } from '../src/app/api/quotas/[id]/route'
 
 const superAdmin: SessionPayload = {
   userId: 'admin-1', email: 'admin@example.test', fullName: 'Super Admin',
-  roles: ['SUPER_ADMIN'], permissions: ['matches:write', 'matches:configure', 'quotas:write'],
+  roles: ['SUPER_ADMIN'], permissions: ['matches:write', 'matches:configure', 'quotas:write'], tenantId: 'tenant-1', tenantBranding: null
 }
 const matchAdmin: SessionPayload = {
   userId: 'user-2', email: 'match@example.test', fullName: 'Match Admin',
-  roles: ['MATCH_ADMIN'], permissions: ['matches:write', 'quotas:write'],
+  roles: ['MATCH_ADMIN'], permissions: ['matches:write', 'quotas:write'], tenantId: 'tenant-1', tenantBranding: null
 }
 
 function request(body?: unknown): NextRequest {

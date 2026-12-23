@@ -1,3 +1,4 @@
+import { runInSessionScope } from '../src/lib/tenant-context'
 import { NextRequest } from 'next/server'
 import type { SessionPayload } from '../src/lib/auth-core'
 
@@ -15,12 +16,12 @@ const prismaMock = {
 }
 jest.mock('../src/lib/prisma', () => ({ prisma: prismaMock }))
 const getSessionMock = jest.fn<Promise<SessionPayload | null>, []>()
-jest.mock('../src/lib/auth', () => ({ ...jest.requireActual('../src/lib/auth'), getSession: getSessionMock }))
+jest.mock('../src/lib/auth-server', () => ({ ...jest.requireActual('../src/lib/auth-server'), getSession: getSessionMock, withSessionScope: (fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => runInSessionScope(session, () => fn(session))), withSessionOr: (fallback: unknown, fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => (session ? runInSessionScope(session, () => fn(session)) : fallback)) }))
 
 import { POST as createExport } from '../src/app/api/exports/route'
 
 const permissions: Record<string, string> = { REQUESTS: 'requests:export', AUDIT: 'audit:export', REPORTS: 'reports:export', ALLOCATIONS: 'allocations:read', INVENTORY: 'inventory:read', QUOTAS: 'quotas:read', DISTRIBUTION: 'distribution:read' }
-const user: SessionPayload = { userId: 'admin-1', email: 'admin@example.test', fullName: 'Admin', roles: ['SUPER_ADMIN'], permissions: Object.values(permissions) }
+const user: SessionPayload = { userId: 'admin-1', email: 'admin@example.test', fullName: 'Admin', roles: ['MATCH_ADMIN'], permissions: Object.values(permissions), tenantId: 'tenant-1', tenantBranding: null}
 function exportRequest(type: string, filters?: Record<string, unknown>): NextRequest {
   return new NextRequest('http://localhost/api/exports', { method: 'POST', body: JSON.stringify({ type, format: 'CSV', ...(filters ? { filters } : {}) }) })
 }
@@ -53,9 +54,9 @@ describe('bulk exports', () => {
     prismaMock.request.findMany.mockResolvedValue([{ requestNumber: 'REQ-1', status: 'DRAFT', priority: 'NORMAL', totalRequested: 2, totalApproved: 0, totalAllocated: 0, totalIssued: 0, createdAt: new Date(), match: { title: 'Match' }, requester: { fullName: 'Requester', mobileNumber: '+919999999999', email: null }, items: [] }])
     const response = await createExport(exportRequest('REQUESTS'))
     expect(response.status).toBe(200)
-    expect(response.headers.get('Content-Disposition')).toMatch(/^attachment; filename="aca-ticketops-requests-\d{4}-\d{2}-\d{2}\.csv"$/)
+    expect(response.headers.get('Content-Disposition')).toMatch(/^attachment; filename="behindplay-requests-\d{4}-\d{2}-\d{2}\.csv"$/)
     expect(response.headers.get('Cache-Control')).toBe('no-store')
-    expect(prismaMock.exportJob.create).toHaveBeenCalledWith({ data: expect.objectContaining({ exportType: 'REQUESTS', format: 'CSV', recordCount: 1, fileName: expect.stringMatching(/^aca-ticketops-requests-.*\.csv$/), fileSize: expect.any(Number), status: 'COMPLETED' }) })
+    expect(prismaMock.exportJob.create).toHaveBeenCalledWith({ data: expect.objectContaining({ exportType: 'REQUESTS', format: 'CSV', recordCount: 1, fileName: expect.stringMatching(/^behindplay-requests-.*\.csv$/), fileSize: expect.any(Number), status: 'COMPLETED' }) })
   })
 
   it('escapes formula injection in CSV cells', async () => {

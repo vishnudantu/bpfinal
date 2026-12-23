@@ -31,6 +31,17 @@ Thumbs.db
 coverage/
 .nyc_output/
 
-# prisma
-prisma/migrations/
-!prisma/migrations/.gitkeep
+# prisma: the migration history is source and is version controlled. Only migration files are;
+# anything else left in that folder (dumps, scratch SQL) stays out.
+prisma/migrations/*
+!prisma/migrations/*/
+prisma/migrations/*/*
+!prisma/migrations/*/migration.sql
+!prisma/migrations/migration_lock.toml
+*.dump
+*.sql.gz
+*.backup
+*.pgpass
+test-results/
+tsc-output.txt
+jest-out.json

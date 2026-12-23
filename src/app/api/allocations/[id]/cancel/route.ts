@@ -1,11 +1,12 @@
 ﻿import { Prisma } from '@prisma/client'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { withApiHandler } from '@/lib/api'
+import { withApiHandler } from '@/lib/api-server'
 import { apiError } from '@/lib/api-core'
-import { hasPermission } from '@/lib/auth'
+import { hasPermission } from '@/lib/auth-server'
 import { LifecycleRuleError } from '@/lib/lifecycle-rules'
 import { prisma } from '@/lib/prisma'
+import { recordAudit } from '@/lib/audit'
 
 type Context = { params: Promise<{ id: string }> }
 const cancellation = z.object({ reason: z.string().trim().min(1).max(2000) }).strict()
@@ -52,19 +53,19 @@ export const POST = withApiHandler<Context>(async (request, session, context) =>
             data: { consumedQuantity: { decrement: item.quantity } },
           })
         }
-        await tx.auditEvent.create({ data: {
+        await recordAudit(tx, {
           userId: session.userId, matchId, entityType: 'INVENTORY', entityId: pool.id, action: 'ALLOCATION_CANCEL', reason,
           oldValues: JSON.stringify({ availableQuantity: pool.availableQuantity - item.quantity, allocatedQuantity: pool.allocatedQuantity + item.quantity }),
           newValues: JSON.stringify({ requestId: record.id, allocationId: id, quantity: item.quantity, availableQuantity: pool.availableQuantity, allocatedQuantity: pool.allocatedQuantity }),
           changedFields: ['availableQuantity', 'allocatedQuantity'],
-        } })
+        })
       }
       await tx.allocationItem.updateMany({ where: { allocationId: id }, data: { status: 'RELEASED', releasedAt: new Date(), releaseReason: reason } })
-      await tx.auditEvent.create({ data: {
+      await recordAudit(tx, {
         userId: session.userId, matchId, entityType: 'ALLOCATION', entityId: id, action: 'CANCEL', reason,
         oldValues: JSON.stringify({ status: allocation.status }), newValues: JSON.stringify({ status: 'CANCELLED', requestId: record.id }),
         changedFields: ['status'],
-      } })
+      })
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
     return NextResponse.json({ success: true })
   } catch (error) {

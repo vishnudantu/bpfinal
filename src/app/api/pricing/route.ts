@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { hasPermission } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
 import { getIntegrationConfig, configValue } from '@/lib/integrations'
 
 /** Returns the configured complimentary set-off so forms can prefill it. */

@@ -56,7 +56,7 @@ interface EditableStep {
 const emptyStep: EditableStep = { name: "", approverRoleId: "", minQuantity: "0", maxQuantity: "", timeoutHours: "48", allowPartialApproval: true, allowReturnForClarification: true }
 
 export default function ApprovalWorkflowsPage() {
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const { toast } = useToast()
   const [matchId, setMatchId] = React.useState("")
   const [matches, setMatches] = React.useState<MatchOption[]>([])
@@ -71,9 +71,9 @@ export default function ApprovalWorkflowsPage() {
   const [saving, setSaving] = React.useState(false)
   const [formError, setFormError] = React.useState("")
   const [deleting, setDeleting] = React.useState<Workflow | null>(null)
-  const canRead = Boolean(user?.permissions.includes("approvals:read"))
-  const canConfigure = Boolean(user?.permissions.includes("approvals:configure"))
-  const canDelete = Boolean(user?.roles?.includes("SUPER_ADMIN"))
+  const canRead = Boolean(session?.permissions.includes("approvals:read"))
+  const canConfigure = Boolean(session?.permissions.includes("approvals:configure"))
+  const canDelete = Boolean(session?.roles?.includes("SUPER_ADMIN"))
 
   React.useEffect(() => {
     if (!canRead) return
@@ -241,7 +241,7 @@ export default function ApprovalWorkflowsPage() {
       </DataState>
       : <Card><EmptyState icon={<GitBranch className="h-10 w-10" />} title="Select a match" description="Choose a match to view and configure its approval workflows." /></Card>}
 
-    <Dialog open={editorOpen} onOpenChange={(open) => { if (!saving) { setEditorOpen(open); if (!open) setEditingWorkflow(null) } }}><DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+    <Dialog open={editorOpen} onOpenChange={(open) => { if (!saving) { setEditorOpen(open); if (!open) setEditingWorkflow(null) } }}><DialogContent className="max-w-2xl">
       <DialogHeader><DialogTitle>{editingWorkflow ? "Edit approval workflow" : "New approval workflow"}</DialogTitle><DialogDescription>{editingWorkflow ? "Update the workflow's details or reorder and edit its steps. Workflows with in-flight approvals cannot have their steps replaced." : "Define the sequential steps a request passes through after submission for the selected match."}</DialogDescription></DialogHeader>
       <form onSubmit={save} className="space-y-4">
         {formError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{formError}</p>}

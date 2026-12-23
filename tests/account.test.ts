@@ -1,3 +1,4 @@
+import { runInSessionScope } from '../src/lib/tenant-context'
 import { NextRequest } from 'next/server'
 import { hashSync } from 'bcryptjs'
 import type { SessionPayload } from '../src/lib/auth-core'
@@ -14,9 +15,9 @@ const getSessionMock = jest.fn<Promise<SessionPayload | null>, []>()
 
 jest.mock('../src/lib/prisma', () => ({ prisma: prismaMock }))
 jest.mock('next/headers', () => ({ cookies: jest.fn(async () => cookieStore) }))
-jest.mock('../src/lib/auth', () => ({
-  ...jest.requireActual('../src/lib/auth'),
-  getSession: getSessionMock,
+jest.mock('../src/lib/auth-server', () => ({
+  ...jest.requireActual('../src/lib/auth-server'),
+  getSession: getSessionMock, withSessionScope: (fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => runInSessionScope(session, () => fn(session))), withSessionOr: (fallback: unknown, fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => (session ? runInSessionScope(session, () => fn(session)) : fallback)),
 }))
 
 import { GET as profileGet, PATCH as profilePatch } from '../src/app/api/account/profile/route'
@@ -31,11 +32,11 @@ function authenticatedAs(session: SessionPayload | null): void {
 
 const operator: SessionPayload = {
   userId: 'user-1', email: 'operator@example.test', fullName: 'Test Operator',
-  roles: ['OPERATOR'], permissions: ['requests:read'],
+  roles: ['OPERATOR'], permissions: ['requests:read'], tenantId: 'tenant-1', tenantBranding: null
 }
 const administrator: SessionPayload = {
   userId: 'admin-1', email: 'admin@example.test', fullName: 'Administrator',
-  roles: ['SUPER_ADMIN'], permissions: ['users:write'],
+  roles: ['SUPER_ADMIN'], permissions: ['users:write'], tenantId: null, tenantBranding: null
 }
 const currentProfile = {
   id: 'user-1', email: 'operator@example.test', fullName: 'Test Operator',

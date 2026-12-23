@@ -1,3 +1,4 @@
+import { runInSessionScope } from '../src/lib/tenant-context'
 import { NextRequest } from 'next/server'
 import type { SessionPayload } from '../src/lib/auth-core'
 
@@ -11,9 +12,9 @@ const prismaMock = {
 jest.mock('../src/lib/prisma', () => ({ prisma: prismaMock }))
 
 const getSessionMock = jest.fn<Promise<SessionPayload | null>, []>()
-jest.mock('../src/lib/auth', () => ({
-  ...jest.requireActual('../src/lib/auth'),
-  getSession: getSessionMock,
+jest.mock('../src/lib/auth-server', () => ({
+  ...jest.requireActual('../src/lib/auth-server'),
+  getSession: getSessionMock, withSessionScope: (fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => runInSessionScope(session, () => fn(session))), withSessionOr: (fallback: unknown, fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => (session ? runInSessionScope(session, () => fn(session)) : fallback)),
 }))
 
 import { GET as listTemplates, POST as createTemplate } from '../src/app/api/quota-templates/route'
@@ -21,11 +22,11 @@ import { PATCH as patchTemplate, DELETE as deleteTemplate } from '../src/app/api
 
 const admin: SessionPayload = {
   userId: 'admin-1', email: 'admin@example.test', fullName: 'Admin',
-  roles: ['SUPER_ADMIN'], permissions: ['quotas:read', 'quotas:write'],
+  roles: ['MATCH_ADMIN'], permissions: ['quotas:read', 'quotas:write'], tenantId: 'tenant-1', tenantBranding: null
 }
 const viewer: SessionPayload = {
   userId: 'user-2', email: 'viewer@example.test', fullName: 'Viewer',
-  roles: ['AUDITOR'], permissions: ['quotas:read'],
+  roles: ['AUDITOR'], permissions: ['quotas:read'], tenantId: 'tenant-1', tenantBranding: null
 }
 
 function request(path: string, body?: unknown): NextRequest {
@@ -55,8 +56,28 @@ describe('quota template management', () => {
   it('normalises the name and creates a template with an audit event', async () => {
     const response = await createTemplate(request('/api/quota-templates', { name: 'district collector', displayName: 'District Collector Allocation' }))
     expect(response.status).toBe(201)
-    expect(prismaMock.quotaTemplate.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ name: 'DISTRICT_COLLECTOR' }) }))
+    // The template is owned by the administrator's tenant, taken from the session.
+    expect(prismaMock.quotaTemplate.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ name: 'DISTRICT_COLLECTOR', tenantId: 'tenant-1' }) }))
     expect(prismaMock.auditEvent.create).toHaveBeenCalled()
+  })
+
+  it('refuses a platform administrator: a template belongs to a tenant and the platform has none', async () => {
+    // Platform administration and tenant administration are separate. There is no default
+    // tenant a platform administrator's record could be filed under, so nothing is written.
+    getSessionMock.mockResolvedValue({ ...admin, userId: 'root', roles: ['SUPER_ADMIN'], tenantId: null })
+    const response = await createTemplate(request('/api/quota-templates', { name: 'district collector', displayName: 'District Collector Allocation' }))
+    expect(response.status).toBe(403)
+    expect(await response.json()).toMatchObject({ error: expect.stringContaining('platform administrator cannot create tenant records') })
+    expect(prismaMock.quotaTemplate.create).not.toHaveBeenCalled()
+    expect(prismaMock.auditEvent.create).not.toHaveBeenCalled()
+  })
+
+  it('rejects a request that tries to name a tenant: the body cannot carry one at all', async () => {
+    prismaMock.quotaTemplate.create.mockClear()
+    const response = await createTemplate(request('/api/quota-templates', { name: 'district collector', displayName: 'D', tenantId: 'tenant-other' }))
+    // The request schema is strict, so an unknown field is refused before anything is written.
+    expect(response.status).toBe(400)
+    expect(prismaMock.quotaTemplate.create).not.toHaveBeenCalled()
   })
 
   it('requires quotas:write to create or edit', async () => {
@@ -65,7 +86,12 @@ describe('quota template management', () => {
     expect((await patchTemplate(request('/api/quota-templates/tpl-1', { displayName: 'Renamed' }), context('tpl-1'))).status).toBe(403)
   })
 
+  // A quota template belongs to a tenant, so template deletion is done by a super administrator
+  // of that tenant. (The platform administrator has no tenant and is refused, as for creation.)
+  const tenantSuperAdmin: SessionPayload = { ...admin, roles: ['SUPER_ADMIN'] }
+
   it('blocks deleting a template that match quotas reference', async () => {
+    getSessionMock.mockResolvedValue(tenantSuperAdmin)
     prismaMock.quotaPool.count.mockResolvedValue(3)
     expect((await deleteTemplate(request('/api/quota-templates/tpl-1'), context('tpl-1'))).status).toBe(409)
     prismaMock.quotaPool.count.mockResolvedValue(0)

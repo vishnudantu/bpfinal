@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { selectClassName } from "@/components/lifecycle/client"
+import { BRAND_NAME } from "@/lib/brand"
 import { PageHeader } from "@/components/operations/page-header"
 import { DataState, EmptyState, MetricSkeleton, TableSkeleton } from "@/components/operations/data-state"
 import { MetricCard } from "@/components/operations/metric-card"
@@ -25,7 +26,7 @@ interface ReportData {
 }
 
 export default function ReportsPage() {
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const [view, setView] = React.useState<DetailView | "">("lookup")
   const [category, setCategory] = React.useState("")
   const allocationView = view === "lookup" || view === "allocations"
@@ -35,8 +36,8 @@ export default function ReportsPage() {
   const [data, setData] = React.useState<ReportData | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState("")
-  const canRead = Boolean(user?.permissions.includes("reports:read"))
-  const canExport = Boolean(user?.permissions.includes("reports:export"))
+  const canRead = Boolean(session?.permissions.includes("reports:read"))
+  const canExport = Boolean(session?.permissions.includes("reports:export"))
   const [exporting, setExporting] = React.useState(false)
   const [exportError, setExportError] = React.useState("")
   const [attempt, setAttempt] = React.useState(0)
@@ -88,7 +89,7 @@ export default function ReportsPage() {
       <Button size="sm" onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" />Print</Button>
     </> : undefined} />
     {exportError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{exportError}</p>}
-    <div className="hidden print:block"><h1 className="text-xl font-bold">ACA TicketOps — operational report</h1><p className="text-sm">Generated {exportData?.generatedAt} · {exportData?.matchTitle}</p></div>
+    <div className="hidden print:block"><h1 className="text-xl font-bold">{BRAND_NAME} — operational report</h1><p className="text-sm">Generated {exportData?.generatedAt} · {exportData?.matchTitle}</p></div>
     <div className="max-w-sm"><label htmlFor="report-match" className="mb-2 block text-sm font-medium">Match</label><select id="report-match" className={selectClassName} value={matchId} onChange={(event) => { setMatchId(event.target.value); setCategory("") }}><option value="">All matches</option>{data?.matches.map((match) => <option key={match.id} value={match.id}>{match.title}</option>)}</select></div>
     <div className="max-w-sm"><label htmlFor="report-view" className="mb-2 block text-sm font-medium">Report</label>
       <select id="report-view" className={selectClassName} value={view} onChange={event => setView(event.target.value as DetailView | "")}>

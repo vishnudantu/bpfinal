@@ -2,8 +2,8 @@ import { availableForPurpose, purposeAllocations } from '@/lib/purpose-balances'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { hasPermission } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
 
 /**
  * Real-time per-category availability for a match: total capacity, allocated,

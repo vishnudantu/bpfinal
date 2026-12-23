@@ -4,8 +4,7 @@ import * as React from "react"
 import { Layers3, Pencil, Plus, Trash2 } from "lucide-react"
 import { useSession } from "@/hooks/use-session"
 import { MainLayout } from "@/components/layout/main-layout"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -25,7 +24,7 @@ interface Template {
 const emptyForm = { name: "", displayName: "", description: "" }
 
 export default function QuotaTemplatesPage() {
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const { toast } = useToast()
   const [templates, setTemplates] = React.useState<Template[]>([])
   const [loading, setLoading] = React.useState(true)
@@ -37,9 +36,9 @@ export default function QuotaTemplatesPage() {
   const [saving, setSaving] = React.useState(false)
   const [formError, setFormError] = React.useState("")
   const [deleting, setDeleting] = React.useState<Template | null>(null)
-  const canRead = Boolean(user?.permissions.includes("quotas:read"))
-  const canWrite = Boolean(user?.permissions.includes("quotas:write"))
-  const canDelete = Boolean(user?.roles?.includes("SUPER_ADMIN"))
+  const canRead = Boolean(session?.permissions.includes("quotas:read"))
+  const canWrite = Boolean(session?.permissions.includes("quotas:write"))
+  const canDelete = Boolean(session?.roles?.includes("SUPER_ADMIN"))
 
   React.useEffect(() => {
     if (sessionLoading || !canRead) { if (!sessionLoading) setLoading(false); return }

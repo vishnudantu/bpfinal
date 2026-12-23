@@ -30,11 +30,12 @@
     "target": "ES2017"
   },
   "include": [
-    "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
+    ".next/browser-e2e/types/**/*.ts",
     ".next/types/**/*.ts",
-    ".next/browser-e2e/types/**/*.ts"
+    "next-env.d.ts",
+    ".next/rebrand-dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

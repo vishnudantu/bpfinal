@@ -27,7 +27,7 @@ interface NotificationLog {
 }
 
 export default function NotificationsPage() {
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const [logs, setLogs] = React.useState<NotificationLog[]>([])
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState("")
@@ -38,8 +38,8 @@ export default function NotificationsPage() {
   const [testChannel, setTestChannel] = React.useState<"EMAIL" | "SMS" | "WHATSAPP">("EMAIL")
   const [testSaving, setTestSaving] = React.useState(false)
   const [testResult, setTestResult] = React.useState<{ status: string; errorMessage: string | null } | null>(null)
-  const canRead = Boolean(user?.permissions.includes("notifications:read"))
-  const canSend = Boolean(user?.permissions.includes("notifications:send"))
+  const canRead = Boolean(session?.permissions.includes("notifications:read"))
+  const canSend = Boolean(session?.permissions.includes("notifications:send"))
 
   React.useEffect(() => {
     if (sessionLoading || !canRead) { if (!sessionLoading) setLoading(false); return }

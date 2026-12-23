@@ -12,11 +12,11 @@ import { GateScanner } from "@/components/gate-scanner"
 import { QrCode } from "lucide-react"
 
 export default function GateScanPage() {
-  const { user } = useSession()
+  const { session } = useSession()
   const [matchId, setMatchId] = useState("")
   const [scanned, setScanned] = useState(false)
 
-  const canScan = Boolean(user?.permissions.includes("distribution:read"))
+  const canScan = Boolean(session?.permissions.includes("distribution:read"))
 
   if (!canScan) {
     return (

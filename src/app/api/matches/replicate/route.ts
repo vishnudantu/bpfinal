@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { hasPermission } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
+import { recordAudit } from '@/lib/audit'
+import { ownedByTenant } from '@/lib/tenant-context'
 
 const replicateSchema = z.object({
   sourceMatchId: z.string().trim().min(1).max(100),
@@ -46,7 +48,7 @@ export const POST = withApiHandler(async (request: NextRequest, session) => {
       : 0
 
     const created = await tx.match.create({
-      data: {
+      data: ownedByTenant({
         title: input.title,
         tournament: input.tournament ?? null,
         format: source.format,
@@ -59,18 +61,18 @@ export const POST = withApiHandler(async (request: NextRequest, session) => {
         notes: source.notes,
         restrictions: source.restrictions,
         operationalInstructions: source.operationalInstructions,
-      },
+      }),
     })
 
     const categoryIdByName = new Map<string, string>()
     if (input.copyCategories) {
       for (const category of source.ticketCategories) {
         const cloned = await tx.ticketCategory.create({
-          data: {
+          data: ownedByTenant({
             matchId: created.id, name: category.name, displayName: category.displayName,
             description: category.description, pricingTier: category.pricingTier,
             sortOrder: category.sortOrder, colorCode: category.colorCode, isActive: true,
-          },
+          }),
         })
         categoryIdByName.set(category.name, cloned.id)
       }
@@ -81,7 +83,7 @@ export const POST = withApiHandler(async (request: NextRequest, session) => {
         const ticketCategoryId = categoryIdByName.get(pool.ticketCategory.name)
         if (!ticketCategoryId) continue
         await tx.inventoryPool.create({
-          data: {
+          data: ownedByTenant({
             matchId: created.id, ticketCategoryId,
             standName: pool.standName, blockName: pool.blockName, gateName: pool.gateName,
             rowStart: pool.rowStart, rowEnd: pool.rowEnd, seatStart: pool.seatStart, seatEnd: pool.seatEnd,
@@ -89,7 +91,7 @@ export const POST = withApiHandler(async (request: NextRequest, session) => {
             totalQuantity: pool.totalQuantity, availableQuantity: pool.totalQuantity,
             reservedQuantity: 0, allocatedQuantity: 0, issuedQuantity: 0, returnedQuantity: 0, voidQuantity: 0,
             isQuotaPool: pool.isQuotaPool, notes: pool.notes,
-          },
+          }),
         })
       }
     }
@@ -98,19 +100,21 @@ export const POST = withApiHandler(async (request: NextRequest, session) => {
       for (const quota of source.quotaPools) {
         const totalAllocation = quota.quotaAllocations.reduce((sum, allocation) => sum + allocation.allocatedQuantity, 0)
         await tx.quotaPool.create({
-          data: {
+          data: ownedByTenant({
             matchId: created.id, name: quota.name, displayName: quota.displayName,
             description: quota.description, ownerId: quota.ownerId, totalAllocation, consumedQuantity: 0, isActive: true,
+            // A nested create derives its tenant from the parent through the composite foreign key;
+            // the child must not be given one.
             quotaAllocations: { create: quota.quotaAllocations.flatMap((allocation) => {
               const ticketCategoryId = categoryIdByName.get(allocation.ticketCategory.name)
               return ticketCategoryId ? [{ ticketCategoryId, allocatedQuantity: allocation.allocatedQuantity }] : []
             }) },
-          },
+          }),
         })
       }
     }
 
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, matchId: created.id, entityType: 'MATCH', entityId: created.id, action: 'CREATE',
       newValues: JSON.stringify({
         title: created.title, replicatedFrom: source.id, sourceTitle: source.title,
@@ -118,7 +122,7 @@ export const POST = withApiHandler(async (request: NextRequest, session) => {
         quotaPools: input.copyQuotas ? source.quotaPools.length : 0,
       }),
       changedFields: ['title', 'matchDate', 'venueId'],
-    } })
+    })
     return { status: 201 as const, match: created, categories: categoryIdByName.size }
   })
 

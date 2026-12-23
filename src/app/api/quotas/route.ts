@@ -2,12 +2,14 @@ import { purposeAllocations, purposeBalances } from '@/lib/purpose-balances'
 import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { hasPermission, type SessionPayload } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission, type SessionPayload } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
 import { quotaCreateSchema, quotaListQuerySchema } from '@/lib/validation'
 import { apiError } from '@/lib/api-core'
 import { assertQuotaCapacity } from '@/lib/capacity'
 import { inventoryPurposeTotals } from '@/lib/inventory-purpose'
+import { recordAudit } from '@/lib/audit'
+import { ownedByTenant } from '@/lib/tenant-context'
 
 export const GET = withApiHandler(async (request: NextRequest, session: SessionPayload) => {
   if (!hasPermission(session.permissions, 'quotas:read')) return apiError('Forbidden', 403)
@@ -89,20 +91,22 @@ export const POST = withApiHandler(async (request: NextRequest, session: Session
       await assertQuotaCapacity(tx, data.matchId, item.ticketCategoryId, item.allocatedQuantity)
     }
     const created = await tx.quotaPool.create({
-      data: {
+      data: ownedByTenant({
         matchId: data.matchId, name: data.name, displayName: data.displayName,
         description: data.description, ownerId: data.ownerId, parentQuotaId: data.parentQuotaId,
         totalAllocation,
         isActive: data.isActive,
+        // A nested create derives its tenant from the parent through the composite foreign key;
+        // the child must not be given one.
         quotaAllocations: { create: data.allocations || [] },
-      },
+      }),
       include: { match: true, owner: true, quotaAllocations: { include: { ticketCategory: true } } },
     })
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, matchId: data.matchId, entityType: 'QUOTA', entityId: created.id,
       action: 'CREATE', newValues: JSON.stringify({ name: data.name, totalAllocation }),
       changedFields: ['name', 'totalAllocation'],
-    } })
+    })
     return created
   })
   return NextResponse.json({ success: true, quota }, { status: 201 })

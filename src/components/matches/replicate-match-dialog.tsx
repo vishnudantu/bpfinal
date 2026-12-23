@@ -69,7 +69,7 @@ export function ReplicateMatchDialog({ open, onOpenChange, matches, venues, onRe
   }
 
   return <Dialog open={open} onOpenChange={(next) => { if (!saving) onOpenChange(next) }}>
-    <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
+    <DialogContent className="max-w-xl">
       <DialogHeader><DialogTitle>Replicate a match</DialogTitle><DialogDescription>Copy the stands, ticket categories and inventory pools from an existing match so you do not re-enter every stand.</DialogDescription></DialogHeader>
       <form onSubmit={save} className="space-y-4">
         {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}

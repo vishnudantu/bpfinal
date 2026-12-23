@@ -1,3 +1,4 @@
+import { runInSessionScope } from '../src/lib/tenant-context'
 import { NextRequest } from 'next/server'
 import type { SessionPayload } from '../src/lib/auth-core'
 
@@ -17,12 +18,12 @@ const prismaMock = {
 }
 jest.mock('../src/lib/prisma', () => ({ prisma: prismaMock }))
 const getSessionMock = jest.fn<Promise<SessionPayload | null>, []>()
-jest.mock('../src/lib/auth', () => ({ ...jest.requireActual('../src/lib/auth'), getSession: getSessionMock }))
+jest.mock('../src/lib/auth-server', () => ({ ...jest.requireActual('../src/lib/auth-server'), getSession: getSessionMock, withSessionScope: (fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => runInSessionScope(session, () => fn(session))), withSessionOr: (fallback: unknown, fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => (session ? runInSessionScope(session, () => fn(session)) : fallback)) }))
 
 import { POST as createImport } from '../src/app/api/imports/route'
 
 const permissions: Record<string, string> = { REQUESTS: 'requests:bulk_import', REQUESTERS: 'requests:write', INVENTORY: 'inventory:import', QUOTAS: 'quotas:write' }
-const user: SessionPayload = { userId: 'user-1', email: 'operator@example.test', fullName: 'Operator', roles: ['REQUEST_DESK_OPERATOR'], permissions: Object.values(permissions) }
+const user: SessionPayload = { userId: 'user-1', email: 'operator@example.test', fullName: 'Operator', roles: ['REQUEST_DESK_OPERATOR'], permissions: Object.values(permissions), tenantId: 'tenant-1', tenantBranding: null}
 const headers = 'Full Name,Mobile Number,Email,Designation,Organisation,Category,Protocol Level,Preferred Contact'
 const requester = '"Mr. Test","+919876500002","test@example.test","Secretary","Test Association","VIP","2","PHONE"'
 

@@ -35,7 +35,7 @@ async function readResponse(response: Response): Promise<{ error?: string; detai
 
 export default function ProfilePage() {
   const router = useRouter()
-  const { user, loading: sessionLoading, refresh } = useSession()
+  const { session, loading: sessionLoading, refresh } = useSession()
   const { toast } = useToast()
   const [profile, setProfile] = React.useState<Profile | null>(null)
   const [form, setForm] = React.useState(emptyProfile)
@@ -47,7 +47,7 @@ export default function ProfilePage() {
   const [passwordError, setPasswordError] = React.useState("")
 
   React.useEffect(() => {
-    if (sessionLoading || !user) { if (!sessionLoading) setLoading(false); return }
+    if (sessionLoading || !session) { if (!sessionLoading) setLoading(false); return }
     const controller = new AbortController()
     setLoading(true)
     fetch("/api/account/profile", { cache: "no-store", signal: controller.signal }).then(async (response) => {
@@ -65,7 +65,7 @@ export default function ProfilePage() {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load your profile")
     }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [sessionLoading, user])
+  }, [sessionLoading, session])
 
   async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -119,7 +119,7 @@ export default function ProfilePage() {
         {error && <p role="alert" className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
         <form onSubmit={saveProfile} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2"><Label htmlFor="profile-email">Email address</Label><Input id="profile-email" type="email" value={profile?.email || user?.email || ""} readOnly disabled /><p className="text-xs text-muted-foreground">Your sign-in email can only be changed by an administrator.</p></div>
+            <div className="space-y-2"><Label htmlFor="profile-email">Email address</Label><Input id="profile-email" type="email" value={profile?.email || session?.email || ""} readOnly disabled /><p className="text-xs text-muted-foreground">Your sign-in email can only be changed by an administrator.</p></div>
             <div className="space-y-2"><Label htmlFor="profile-employee">Employee ID</Label><Input id="profile-employee" value={profile?.employeeId || "Not assigned"} readOnly disabled /></div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">

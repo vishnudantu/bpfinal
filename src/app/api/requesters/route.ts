@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { Prisma } from "@prisma/client"
 import { z } from "zod"
 import { prisma } from "@/lib/prisma"
-import { getSession, hasPermission } from "@/lib/auth"
+import { hasPermission, withSessionOr } from "@/lib/auth-server"
+import { ownedByTenant, requireTenantId } from '@/lib/tenant-context'
 
 const querySchema = z.object({
   search: z.string().trim().max(200).optional(),
@@ -30,8 +31,8 @@ const requesterCreateSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getSession()
-    if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    // Resolved once; everything below runs inside the session's tenant scope.
+    return await withSessionOr(NextResponse.json({ error: "Unauthorized" }, { status: 401 }), async (session) => {
     if (!hasPermission(session.permissions, "requests:read")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
@@ -98,6 +99,7 @@ export async function GET(request: NextRequest) {
       total,
       organisations,
     })
+    })
   } catch (error: unknown) {
     console.error("Error fetching requesters:", error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
@@ -106,8 +108,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getSession()
-    if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    // Resolved once; everything below runs inside the session's tenant scope.
+    return await withSessionOr(NextResponse.json({ error: "Unauthorized" }, { status: 401 }), async (session) => {
     if (!hasPermission(session.permissions, "requests:write")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
@@ -124,20 +126,21 @@ export async function POST(request: NextRequest) {
     const requester = await prisma.$transaction(async (transaction) => {
       let organisationId = data.organisationId
       if (!organisationId && data.organisationName) {
+  const tenantId = requireTenantId()
         const organisation = await transaction.organisation.upsert({
-          where: { name: data.organisationName },
+          where: { tenantId_name: { tenantId, name: data.organisationName } },
           update: {},
-          create: {
+          create: ownedByTenant({
             name: data.organisationName,
             category: data.organisationCategory || data.requesterCategory,
-          },
+          }),
           select: { id: true },
         })
         organisationId = organisation.id
       }
 
       return transaction.requester.create({
-        data: {
+        data: ownedByTenant({
           fullName: data.fullName,
           mobileNumber: data.mobileNumber,
           email: data.email || null,
@@ -148,7 +151,7 @@ export async function POST(request: NextRequest) {
           contactPreference: data.contactPreference,
           specialInstructions: data.specialInstructions || null,
           internalNotes: data.internalNotes || null,
-        },
+        }),
         include: {
           organisation: { select: { id: true, name: true, category: true } },
           _count: { select: { requests: true } },
@@ -157,6 +160,7 @@ export async function POST(request: NextRequest) {
     })
 
     return NextResponse.json({ requester }, { status: 201 })
+    })
   } catch (error: unknown) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return NextResponse.json({ error: "A requester with this mobile number already exists for the organisation" }, { status: 409 })

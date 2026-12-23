@@ -1,0 +1,89 @@
+version: '3.8'
+
+x-app-environment: &app-environment
+  DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in production.env}
+  JWT_SECRET: ${JWT_SECRET:?Set a unique JWT_SECRET of at least 32 characters in production.env}
+  REDIS_URL: ${REDIS_URL:?Set REDIS_URL in production.env}
+  SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST in production.env}
+  SMTP_PORT: ${SMTP_PORT:?Set SMTP_PORT in production.env}
+  SMTP_USER: ${SMTP_USER:?Set SMTP_USER in production.env}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:?Set SMTP_PASSWORD in production.env}
+  SMTP_FROM: ${SMTP_FROM:?Set SMTP_FROM in production.env}
+  ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:?Set ADMIN_INITIAL_PASSWORD in production.env}
+  NODE_ENV: production
+  PORT: "3000"
+  HOSTNAME: "0.0.0.0"
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16.13-alpine3.23
+    container_name: btp-production-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-btp_production}
+      POSTGRES_USER: ${POSTGRES_USER:-btp_production}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in production.env}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - btp-production-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+    networks: [btp-production]
+    logging: *default-logging
+
+  redis:
+    image: redis:7.4.8-alpine3.23
+    container_name: btp-production-redis
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in production.env}"]
+    volumes:
+      - btp-production-redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in production.env}
+    restart: unless-stopped
+    networks: [btp-production]
+    logging: *default-logging
+
+  app:
+    build:
+      context: ..
+      dockerfile: ../../Dockerfile
+      target: runner
+    container_name: btp-production-app
+    environment: *app-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [btp-production]
+    logging: *default-logging
+    # Resource limits for production
+    deploy:
+      resources:
+        limits:
+          memory: 1.5G
+          cpus: '1.5'
+
+volumes:
+  btp-production-postgres-data:
+  btp-production-redis-data:
+
+networks:
+  btp-production:
+    driver: bridge

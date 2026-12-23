@@ -1,3 +1,4 @@
+import { runInSessionScope } from '../src/lib/tenant-context'
 import { NextRequest } from 'next/server'
 import type { SessionPayload } from '../src/lib/auth-core'
 
@@ -25,9 +26,9 @@ const prismaMock = {
 jest.mock('../src/lib/prisma', () => ({ prisma: prismaMock }))
 
 const getSessionMock = jest.fn<Promise<SessionPayload | null>, []>()
-jest.mock('../src/lib/auth', () => ({
-  ...jest.requireActual('../src/lib/auth'),
-  getSession: getSessionMock,
+jest.mock('../src/lib/auth-server', () => ({
+  ...jest.requireActual('../src/lib/auth-server'),
+  getSession: getSessionMock, withSessionScope: (fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => runInSessionScope(session, () => fn(session))), withSessionOr: (fallback: unknown, fn: (session: unknown) => Promise<unknown>) => getSessionMock().then((session) => (session ? runInSessionScope(session, () => fn(session)) : fallback)),
 }))
 
 import { DELETE as deleteVenue, PATCH as patchVenue } from '../src/app/api/venues/[id]/route'
@@ -38,11 +39,11 @@ import { PATCH as patchUser, DELETE as deleteUser } from '../src/app/api/admin/u
 const admin: SessionPayload = {
   userId: 'admin-1', email: 'admin@example.test', fullName: 'Admin',
   roles: ['SUPER_ADMIN'],
-  permissions: ['matches:write', 'matches:delete', 'requests:write', 'requests:delete', 'inventory:write', 'inventory:adjust', 'users:write'],
+  permissions: ['matches:write', 'matches:delete', 'requests:write', 'requests:delete', 'inventory:write', 'inventory:adjust', 'users:write'], tenantId: 'tenant-1', tenantBranding: null
 }
 const operator: SessionPayload = {
   userId: 'user-1', email: 'op@example.test', fullName: 'Operator',
-  roles: ['OPERATOR'], permissions: ['requests:read'],
+  roles: ['OPERATOR'], permissions: ['requests:read'], tenantId: null, tenantBranding: null
 }
 
 function request(body?: unknown): NextRequest {
@@ -70,7 +71,8 @@ beforeEach(() => {
   prismaMock.request.count.mockResolvedValue(0)
   prismaMock.allocationItem.count.mockResolvedValue(0)
   prismaMock.ticketSerial.count.mockResolvedValue(0)
-  prismaMock.user.findUnique.mockResolvedValue({ id: 'user-2', fullName: 'Target User', isActive: true, roleAssignments: [] })
+  // The managed account belongs to a tenant; the handler reads that tenant from this row.
+  prismaMock.user.findUnique.mockResolvedValue({ id: 'user-2', fullName: 'Target User', isActive: true, tenantId: 'tenant-1', roleAssignments: [] })
   prismaMock.user.update.mockResolvedValue({ id: 'user-2', fullName: 'Target User', isActive: false })
   prismaMock.approvalDecision.count.mockResolvedValue(0)
   prismaMock.allocation.count.mockResolvedValue(0)
@@ -172,5 +174,9 @@ describe('user administration', () => {
     const response = await deleteUser(request(), context('user-2'))
     expect(response.status).toBe(200)
     expect(prismaMock.user.delete).toHaveBeenCalledWith({ where: { id: 'user-2' } })
+    // Any GOD-mode designation is revoked in the deleted account's own tenant, read from its row.
+    expect(prismaMock.systemSetting.deleteMany).toHaveBeenCalledWith({
+      where: { tenantId_key: { tenantId: 'tenant-1', key: 'approvals.god_mode_user_id' }, value: 'user-2' },
+    })
   })
 })

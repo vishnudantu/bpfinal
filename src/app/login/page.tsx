@@ -3,16 +3,16 @@
 import * as React from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useForm } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
+import { formResolver } from "@/lib/validation/form-resolver"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Loader2 } from "lucide-react"
+import { Loader2, Eye, EyeOff } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { safeCallbackPath } from "@/lib/auth-core"
+import { AuthFallback, AuthShell } from "@/components/brand/auth-shell"
 
 const loginSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -22,7 +22,7 @@ const loginSchema = z.object({
 type LoginForm = z.infer<typeof loginSchema>
 
 export default function LoginPage() {
-  return <React.Suspense fallback={<div className="min-h-screen bg-muted/50" />}><LoginForm /></React.Suspense>
+  return <React.Suspense fallback={<AuthFallback />}><LoginForm /></React.Suspense>
 }
 
 function LoginForm() {
@@ -39,7 +39,9 @@ function LoginForm() {
     handleSubmit,
     formState: { errors },
   } = useForm<LoginForm>({
-    resolver: zodResolver(loginSchema),
+    // The project's Zod and form-resolver releases do not match; this yields field errors
+    // from the same schema instead of throwing (see lib/validation/form-resolver).
+    resolver: formResolver(loginSchema),
   })
 
   const onSubmit = async (data: LoginForm) => {
@@ -56,6 +58,13 @@ function LoginForm() {
       const result = await res.json()
 
       if (!res.ok) {
+        // The password was accepted but a second factor is required. The server has issued a
+        // short-lived challenge in an HttpOnly cookie; the verify page sends only the code.
+        if (result.mfaRequired) {
+          const mfaUrl = `/mfa/verify?callbackUrl=${encodeURIComponent(callbackUrl)}`
+          router.push(mfaUrl)
+          return
+        }
         setError(result.error || "Login failed")
         return
       }
@@ -65,7 +74,12 @@ function LoginForm() {
         description: `Signed in as ${result.user.fullName}`,
       })
 
-      router.push(callbackUrl)
+      // The platform administrator (no tenant) signs into the platform panel, not a tenant
+      // dashboard. Everyone else continues to their tenant. A callbackUrl is honoured only
+      // when it is safe and local.
+      const home = result.user.tenantId === null ? "/platform" : "/dashboard"
+      const destination = callbackUrl === "/dashboard" ? home : callbackUrl
+      router.push(destination)
       router.refresh()
     } catch {
       setError("An unexpected error occurred")
@@ -74,81 +88,92 @@ function LoginForm() {
     }
   }
 
+  // Presentation state only: whether the password is shown as typed.
+  const [showPassword, setShowPassword] = React.useState(false)
+  const serverErrorId = React.useId()
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted/50 px-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-            </svg>
+    <AuthShell
+      title="Sign in"
+      description="Use your organisation's account to reach your requests, approvals and allocations."
+    >
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+        {error && (
+          <Alert variant="destructive" className="text-sm">
+            <AlertDescription id={serverErrorId}>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="space-y-2">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            inputMode="email"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="you@example.com"
+            {...register("email")}
+            disabled={isLoading}
+            aria-invalid={!!errors.email || undefined}
+            aria-describedby={errors.email ? "email-error" : undefined}
+          />
+          {errors.email && (
+            <p id="email-error" role="alert" className="text-sm text-destructive">{errors.email.message}</p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-4">
+            <Label htmlFor="password">Password</Label>
+            <p className="text-right text-xs text-muted-foreground">
+              Forgot your password? Contact an administrator for a reset.
+            </p>
           </div>
-          <CardTitle className="text-2xl">ACA TicketOps</CardTitle>
-          <CardDescription>Andhra Cricket Association - Ticket Management Platform</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            {error && (
-              <Alert variant="destructive" className="text-sm">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="office@andhracricket.com"
-                {...register("email")}
-                disabled={isLoading}
-                aria-invalid={!!errors.email}
-              />
-              {errors.email && (
-                <p className="text-sm text-destructive">{errors.email.message}</p>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-4">
-                <Label htmlFor="password">Password</Label>
-                <p className="text-right text-xs text-muted-foreground">
-                  Forgot your password? Contact an administrator for a reset.
-                </p>
-              </div>
-              <Input
-                id="password"
-                type="password"
-                {...register("password")}
-                disabled={isLoading}
-                aria-invalid={!!errors.password}
-              />
-              {errors.password && (
-                <p className="text-sm text-destructive">{errors.password.message}</p>
-              )}
-            </div>
-
-            <Button type="submit" className="w-full" size="lg" loading={isLoading}>
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Signing in...
-                </>
-              ) : (
-                "Sign in"
-              )}
-            </Button>
-          </form>
-        </CardContent>
-        <CardFooter className="flex flex-col space-y-4">
-          <p className="text-center text-sm text-muted-foreground">
-            Use the account provided by your administrator.
-          </p>
-          <div className="text-center text-xs text-muted-foreground">
-            © 2026 Andhra Cricket Association. All rights reserved.
+          <div className="relative">
+            <Input
+              id="password"
+              // The type toggles with the visibility control; the value and the field are unchanged.
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              {...register("password")}
+              disabled={isLoading}
+              aria-invalid={!!errors.password || undefined}
+              aria-describedby={errors.password ? "password-error" : undefined}
+              className="pr-12"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((shown) => !shown)}
+              disabled={isLoading}
+              aria-pressed={showPassword}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+            </button>
           </div>
-        </CardFooter>
-      </Card>
-    </div>
+          {errors.password && (
+            <p id="password-error" role="alert" className="text-sm text-destructive">{errors.password.message}</p>
+          )}
+        </div>
+
+        <Button type="submit" className="w-full" size="lg" loading={isLoading}>
+          {isLoading ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+              Signing in...
+            </>
+          ) : (
+            "Sign in"
+          )}
+        </Button>
+      </form>
+
+      <p className="mt-8 text-sm leading-relaxed text-muted-foreground">
+        Accounts are created by your administrator.
+      </p>
+    </AuthShell>
   )
 }

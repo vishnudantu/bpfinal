@@ -7,7 +7,6 @@ import { useSession } from "@/hooks/use-session"
 import { MatchFormDialog } from "@/components/matches/match-form-dialog"
 import { ReplicateMatchDialog } from "@/components/matches/replicate-match-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { postLifecycle } from "@/components/lifecycle/client"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { MatchOption } from "@/components/lifecycle/types"
@@ -49,7 +48,7 @@ export default function MatchesPage() {
   const [search, setSearch] = useState("")
   const [status, setStatus] = useState("all")
   const [page, setPage] = useState(1)
-  const { user } = useSession()
+  const { session } = useSession()
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<MatchRecord | null>(null)
   const [deleting, setDeleting] = useState<MatchRecord | null>(null)
@@ -61,8 +60,8 @@ export default function MatchesPage() {
   const [categoryForm, setCategoryForm] = useState({ displayName: "", pricingTier: "0", sortOrder: "0", colorCode: "#1e3a8a" })
   const [categoryError, setCategoryError] = useState("")
   const [categorySaving, setCategorySaving] = useState(false)
-  const canWrite = Boolean(user?.permissions.includes("matches:write"))
-  const canDelete = Boolean(user?.roles?.includes("SUPER_ADMIN"))
+  const canWrite = Boolean(session?.permissions.includes("matches:write"))
+  const canDelete = Boolean(session?.roles?.includes("SUPER_ADMIN"))
   const { data, loading, error, retry } = useOperationData(
     (signal) => getMatches(signal, { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE, status }),
     [page, status],
@@ -280,7 +279,7 @@ export default function MatchesPage() {
         </DialogContent>
       </Dialog>
       <Dialog open={Boolean(categoryMatch)} onOpenChange={(open) => { if (!open && !categorySaving) setCategoryMatch(null) }}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogContent className="max-w-2xl">
           <DialogHeader><DialogTitle>Ticket categories</DialogTitle><DialogDescription>Categories available for “{categoryMatch?.title}”. Inventory pools and requests are created against these.</DialogDescription></DialogHeader>
           {categoryError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{categoryError}</p>}
           <div className="max-h-56 overflow-y-auto rounded-md border">

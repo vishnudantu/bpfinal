@@ -1,0 +1,11 @@
+config:
+  target: 'http://localhost:3000'
+  phases:
+    - duration: 120
+      arrivalRate: 50
+scenarios:
+  - flow:
+      - post:
+          url: '/api/requests/approve'
+          headers:
+            Authorization: 'Bearer {{ JWT_TOKEN }}'

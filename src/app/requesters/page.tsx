@@ -52,7 +52,7 @@ const selectClassName = "flex h-10 w-full rounded-md border border-input bg-back
 const PAGE_SIZE = 25
 
 export default function RequestersPage() {
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const [searchInput, setSearchInput] = React.useState("")
   const [search, setSearch] = React.useState("")
   const [category, setCategory] = React.useState("all")
@@ -68,9 +68,9 @@ export default function RequestersPage() {
   const [notice, setNotice] = React.useState("")
   const [editing, setEditing] = React.useState<RequesterListItem | null>(null)
   const [deleting, setDeleting] = React.useState<RequesterListItem | null>(null)
-  const canRead = Boolean(user?.permissions.includes("requests:read"))
-  const canWrite = Boolean(user?.permissions.includes("requests:write"))
-  const canDelete = Boolean(user?.roles?.includes("SUPER_ADMIN"))
+  const canRead = Boolean(session?.permissions.includes("requests:read"))
+  const canWrite = Boolean(session?.permissions.includes("requests:write"))
+  const canDelete = Boolean(session?.roles?.includes("SUPER_ADMIN"))
 
   React.useEffect(() => {
     const timeout = window.setTimeout(() => { setSearch(searchInput.trim()); setOffset(0) }, 350)
@@ -198,8 +198,8 @@ export default function RequestersPage() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div><h1 className="text-3xl font-bold tracking-tight">Requesters</h1><p className="text-muted-foreground">Manage contacts and their ticket request history</p></div>
           <div className="flex flex-wrap gap-2">
-            {user?.permissions.includes("requests:bulk_import") && <Button variant="outline" asChild><Link href="/admin/import-export"><Upload className="mr-2 h-4 w-4" />Import</Link></Button>}
-            {user?.permissions.includes("requests:export") && <Button variant="outline" asChild><Link href="/admin/import-export"><Download className="mr-2 h-4 w-4" />Export</Link></Button>}
+            {session?.permissions.includes("requests:bulk_import") && <Button variant="outline" asChild><Link href="/admin/import-export"><Upload className="mr-2 h-4 w-4" />Import</Link></Button>}
+            {session?.permissions.includes("requests:export") && <Button variant="outline" asChild><Link href="/admin/import-export"><Download className="mr-2 h-4 w-4" />Export</Link></Button>}
             {canWrite && <Button onClick={() => { setFormError(""); setDialogOpen(true) }}><Plus className="mr-2 h-4 w-4" />New requester</Button>}
           </div>
         </div>
@@ -233,7 +233,7 @@ export default function RequestersPage() {
       </div>
 
       <Dialog open={dialogOpen} onOpenChange={(open) => { if (!saving) { setDialogOpen(open); if (!open) { setEditing(null); setForm(initialForm) } } }}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto"><DialogHeader><DialogTitle>{editing ? "Edit requester" : "Add a requester"}</DialogTitle><DialogDescription>{editing ? "Update this contact's directory details." : "Create a contact that can be selected on new ticket requests."}</DialogDescription></DialogHeader>
+        <DialogContent className="max-w-2xl"><DialogHeader><DialogTitle>{editing ? "Edit requester" : "Add a requester"}</DialogTitle><DialogDescription>{editing ? "Update this contact's directory details." : "Create a contact that can be selected on new ticket requests."}</DialogDescription></DialogHeader>
           <form className="space-y-4" onSubmit={saveRequester}>
             {formError && <Alert variant="destructive"><AlertCircle className="h-4 w-4" /><AlertDescription>{formError}</AlertDescription></Alert>}
             <div className="grid gap-4 sm:grid-cols-2"><Field label="Full name" id="requester-full-name" required><Input id="requester-full-name" autoComplete="name" value={form.fullName} onChange={(event) => updateForm("fullName", event.target.value)} required maxLength={150} /></Field><Field label="Mobile number" id="requester-mobile" required><Input id="requester-mobile" type="tel" autoComplete="tel" placeholder="+91 98765 43210" value={form.mobileNumber} onChange={(event) => updateForm("mobileNumber", event.target.value)} required /></Field><Field label="Email" id="requester-email"><Input id="requester-email" type="email" autoComplete="email" value={form.email} onChange={(event) => updateForm("email", event.target.value)} /></Field><Field label="Designation" id="requester-designation"><Input id="requester-designation" value={form.designation} onChange={(event) => updateForm("designation", event.target.value)} maxLength={150} /></Field></div>

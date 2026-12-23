@@ -129,7 +129,7 @@ export async function downloadExport(input: { type: string; format: "CSV" | "XLS
   if (!response.ok) throw await apiError(response, "Unable to export data")
   const blob = await response.blob()
   const disposition = response.headers.get("Content-Disposition") || ""
-  const fileName = /filename="([a-z0-9.-]+)"/i.exec(disposition)?.[1] || `aca-ticketops-export.${input.format.toLowerCase()}`
+  const fileName = /filename="([a-z0-9.-]+)"/i.exec(disposition)?.[1] || `behindplay-export.${input.format.toLowerCase()}`
   const url = URL.createObjectURL(blob)
   const link = document.createElement("a")
   link.href = url

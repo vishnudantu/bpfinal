@@ -48,7 +48,7 @@ const routeTitles: Record<string, string> = {
 
 export function Header({ onMenuClick }: { onMenuClick: () => void }) {
   const { theme, setTheme } = useTheme()
-  const { user } = useSession()
+  const { session } = useSession()
   const pathname = usePathname()
 
   // Generate clean breadcrumbs from pathname
@@ -69,8 +69,10 @@ export function Header({ onMenuClick }: { onMenuClick: () => void }) {
   }, [pathname, segments])
 
   return (
-    <header className="sticky top-0 z-30 h-16 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <header className="sticky top-0 z-30 h-16 border-b border-border/60 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/60">
       <div className="flex h-full items-center justify-between px-4 gap-4">
+        {/* Cricket-blue accent line at the top of the header */}
+        <div className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-cricket-blue via-cricket-gold to-cricket-blue" aria-hidden="true" />
         {/* Mobile Menu Button & Breadcrumbs / Context */}
         <div className="flex items-center gap-3 min-w-0">
           <Button variant="ghost" size="icon" className="lg:hidden shrink-0" aria-label="Open menu" onClick={onMenuClick}>
@@ -140,22 +142,22 @@ export function Header({ onMenuClick }: { onMenuClick: () => void }) {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="flex items-center gap-2 px-2 h-9">
-                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10">
-                  <User className="h-3.5 w-3.5 text-primary" />
+                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-cricket-blue to-cricket-blue-dark text-white shadow-sm">
+                  <User className="h-3.5 w-3.5" />
                 </div>
-                <span className="hidden sm:block text-sm font-medium">{user?.fullName?.split(" ")[0]}</span>
+                <span className="hidden sm:block text-sm font-medium">{session?.fullName?.split(" ")[0]}</span>
                 <ChevronDown className="h-3.5 w-3.5 hidden sm:block text-muted-foreground" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel className="font-normal">
                 <div className="flex flex-col space-y-1">
-                  <p className="text-sm font-medium leading-none">{user?.fullName}</p>
-                  <p className="text-xs leading-none text-muted-foreground">{user?.email}</p>
+                  <p className="text-sm font-medium leading-none">{session?.fullName}</p>
+                  <p className="text-xs leading-none text-muted-foreground">{session?.email}</p>
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{user?.roles?.join(", ") || "No active role"}</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{session?.roles?.join(", ") || "No active role"}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
                 <Link href="/profile" className="cursor-pointer">

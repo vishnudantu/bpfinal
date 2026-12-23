@@ -1,0 +1,34 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+import { withApiHandler, withPermission } from '@/lib/api-server'
+import { hasPermission } from '@/lib/auth-server'
+import { recordAudit } from '@/lib/audit'
+import { createOrgUnit, ORG_UNIT_KINDS } from '@/lib/organisation'
+
+export const GET = withApiHandler(async (_request: NextRequest, session) => {
+  if (!hasPermission(session.permissions, 'org:read')) {
+    return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
+  }
+  const units = await prisma.orgUnit.findMany({
+    orderBy: [{ kind: 'asc' }, { code: 'asc' }],
+    take: 200,
+  })
+  return NextResponse.json({ success: true, units, kinds: ORG_UNIT_KINDS })
+})
+
+export const POST = withPermission('org:write', async (request: NextRequest, session) => {
+  const body = await request.json()
+  const unit = await prisma.$transaction(async (tx) => {
+    const created = await createOrgUnit(tx, session, body)
+    await recordAudit(tx, {
+      userId: session.userId,
+      entityType: 'ORG_UNIT',
+      entityId: created.id,
+      action: 'CREATE',
+      newValues: JSON.stringify({ code: created.code, name: created.name, kind: created.kind }),
+      changedFields: ['code', 'name', 'kind'],
+    })
+    return created
+  })
+  return NextResponse.json({ success: true, unit }, { status: 201 })
+})

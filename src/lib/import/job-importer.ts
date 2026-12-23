@@ -5,6 +5,7 @@ import { hasRole } from '@/lib/auth'
 import { assertQuotaCapacity } from '@/lib/capacity'
 import { generateRequestNumber } from '@/lib/utils'
 import { MAX_IMPORTED_ROWS, type ImportType, type ParsedRow } from './parser'
+import { ownedByTenant, requireTenantId } from '../tenant-context'
 
 type Transaction = Prisma.TransactionClient
 type RowStatus = 'IMPORTED' | 'INVALID' | 'DUPLICATE'
@@ -71,17 +72,18 @@ async function executeRequester(row: ParsedRow, { tx }: ExecutorContext): Promis
     preferredContact: enumValue(row['Preferred Contact'], ['PHONE', 'EMAIL', 'WHATSAPP'], 'Preferred Contact', 'PHONE'),
   })
   if (!parsed.success) throw new ApiError(422, parsed.error.issues.map((issue) => issue.message).join('; '))
+  const tenantId = requireTenantId()
   const organisation = await tx.organisation.upsert({
-    where: { name: parsed.data.organisation }, update: {},
-    create: { name: parsed.data.organisation, category: parsed.data.category }, select: { id: true },
+    where: { tenantId_name: { tenantId, name: parsed.data.organisation } }, update: {},
+    create: ownedByTenant({ name: parsed.data.organisation, category: parsed.data.category }), select: { id: true },
   })
   const existing = await tx.requester.findFirst({ where: { mobileNumber: parsed.data.mobileNumber, organisationId: organisation.id }, select: { id: true } })
   if (existing) return null
-  const requester = await tx.requester.create({ data: {
+  const requester = await tx.requester.create({ data: ownedByTenant({
     fullName: parsed.data.fullName, mobileNumber: parsed.data.mobileNumber, email: parsed.data.email || null,
     designation: parsed.data.designation || null, organisationId: organisation.id, requesterCategory: parsed.data.category,
     protocolLevel: parsed.data.protocolLevel, contactPreference: parsed.data.preferredContact,
-  }, select: { id: true } })
+  }), select: { id: true } })
   return { entityType: 'REQUESTER', entityId: requester.id }
 }
 
@@ -99,12 +101,12 @@ async function resolveMatchAndCategory(tx: Transaction, row: ParsedRow): Promise
 async function executeInventory(row: ParsedRow, { tx }: ExecutorContext): Promise<{ entityType: string; entityId: string }> {
   const { matchId, categoryId } = await resolveMatchAndCategory(tx, row)
   const totalQuantity = numberValue(row['Total Quantity'], 'Total Quantity')
-  const inventory = await tx.inventoryPool.create({ data: {
+  const inventory = await tx.inventoryPool.create({ data: ownedByTenant({
     matchId, ticketCategoryId: categoryId, standName: required(row['Stand Name'], 'Stand Name'),
     blockName: optional(row['Block Name']), gateName: optional(row['Gate Name']),
     ticketFormat: enumValue(row['Ticket Format'], ['PHYSICAL', 'DIGITAL', 'BOTH'], 'Ticket Format', 'PHYSICAL'),
     faceValue: optional(row['Face Value']), totalQuantity, availableQuantity: totalQuantity, reservedQuantity: 0, notes: optional(row.Notes),
-  }, select: { id: true } })
+  }), select: { id: true } })
   await tx.match.update({ where: { id: matchId }, data: { totalInventory: { increment: totalQuantity } } })
   return { entityType: 'INVENTORY_POOL', entityId: inventory.id }
 }
@@ -117,14 +119,14 @@ async function executeQuota(row: ParsedRow, { tx }: ExecutorContext): Promise<{ 
   const existing = await tx.quotaPool.findUnique({ where: { matchId_name: { matchId, name } }, select: { id: true, totalAllocation: true } })
   const quota = existing
     ? await tx.quotaPool.update({ where: { id: existing.id }, data: { totalAllocation: { increment: quantity } }, select: { id: true } })
-    : await tx.quotaPool.create({ data: { matchId, name, displayName: required(row['Display Name'], 'Display Name'), description: optional(row.Description), totalAllocation: quantity }, select: { id: true } })
+    : await tx.quotaPool.create({ data: ownedByTenant({ matchId, name, displayName: required(row['Display Name'], 'Display Name'), description: optional(row.Description), totalAllocation: quantity }), select: { id: true } })
   const existingAllocation = existing
     ? await tx.quotaAllocation.findUnique({ where: { quotaPoolId_ticketCategoryId: { quotaPoolId: quota.id, ticketCategoryId: categoryId } }, select: { id: true } })
     : null
   if (existingAllocation) {
     await tx.quotaAllocation.update({ where: { id: existingAllocation.id }, data: { allocatedQuantity: { increment: quantity } } })
   } else {
-    await tx.quotaAllocation.create({ data: { quotaPoolId: quota.id, ticketCategoryId: categoryId, allocatedQuantity: quantity } })
+    await tx.quotaAllocation.create({ data: ownedByTenant({ quotaPoolId: quota.id, ticketCategoryId: categoryId, allocatedQuantity: quantity }) })
   }
   return { entityType: 'QUOTA_POOL', entityId: quota.id }
 }
@@ -134,7 +136,7 @@ async function executeRequest(row: ParsedRow, { tx, userId, roles }: ExecutorCon
   const mobile = required(row['Requester Mobile'], 'Requester Mobile')
   const requesterName = required(row['Requester Name'], 'Requester Name')
   const requester = await tx.requester.findFirst({ where: { mobileNumber: mobile, isActive: true }, select: { id: true } })
-    || await tx.requester.create({ data: { fullName: requesterName, mobileNumber: mobile, requesterCategory: 'GENERAL' }, select: { id: true } })
+    || await tx.requester.create({ data: ownedByTenant({ fullName: requesterName, mobileNumber: mobile, requesterCategory: 'GENERAL' }), select: { id: true } })
   const quantity = numberValue(row['Requested Quantity'], 'Requested Quantity')
   const source = enumValue(row.Source, ['IN_PERSON', 'EMAIL', 'WHATSAPP', 'LETTER', 'PHONE', 'ONLINE_FORM', 'INTERNAL'], 'Source', 'IN_PERSON')
   const priority = enumValue(row.Priority, ['LOW', 'NORMAL', 'HIGH', 'PROTOCOL'], 'Priority', 'NORMAL')
@@ -143,11 +145,13 @@ async function executeRequest(row: ParsedRow, { tx, userId, roles }: ExecutorCon
   }, select: { id: true }, take: 1 })
   if (duplicates.length && !hasRole(roles, ['SUPER_ADMIN', 'APPROVAL_AUTHORITY', 'MATCH_ADMIN'])) return null
   const requestNumber = generateRequestNumber()
-  const created = await tx.request.create({ data: {
+  const created = await tx.request.create({ data: ownedByTenant({
     requestNumber, matchId, requesterId: requester.id, createdById: userId, source, priority, status: 'DRAFT', fulfilmentStatus: 'PENDING',
     specialInstructions: optional(row.Notes), totalRequested: quantity,
+    // A nested create derives its tenant from the parent through the composite foreign key;
+    // the child must not be given one.
     items: { create: [{ ticketCategoryId: categoryId, requestedQuantity: quantity, requesterId: requester.id }] },
-  }, select: { id: true } })
+  }), select: { id: true } })
   return { entityType: 'REQUEST', entityId: created.id }
 }
 

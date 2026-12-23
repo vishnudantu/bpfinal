@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { z, ZodError } from 'zod'
-import { getSession, hasPermission } from '@/lib/auth'
+import { hasPermission, withSessionOr } from '@/lib/auth-server'
 import {
   assertIssuableAllocations,
   calculateIssuedFulfilmentStatus,
@@ -13,6 +13,8 @@ import {
   LifecycleRuleError,
 } from '@/lib/lifecycle-rules'
 import { prisma } from '@/lib/prisma'
+import { recordAudit } from '@/lib/audit'
+import { ownedByTenant } from '@/lib/tenant-context'
 
 type Transaction = Prisma.TransactionClient
 type IssueInput = z.infer<typeof issueTicketsSchema>
@@ -22,8 +24,9 @@ type AllocationWithRelations = Prisma.AllocationItemGetPayload<{
 }>
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  const session = await getSession()
-  if (!session) return responseError('Unauthorized', 401)
+  // The session is resolved once and the handler runs inside its tenant scope, so every
+  // query below is restricted to the caller's tenant.
+  return withSessionOr(responseError('Unauthorized', 401), async (session) => {
   if (!hasPermission(session.permissions, 'distribution:read')) return responseError('Forbidden', 403)
 
   try {
@@ -49,11 +52,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   } catch (error: unknown) {
     return handleError(error, 'Failed to list distribution batches')
   }
+  })
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  const session = await getSession()
-  if (!session) return responseError('Unauthorized', 401)
+  return withSessionOr(responseError('Unauthorized', 401), async (session) => {
   if (!hasPermission(session.permissions, 'distribution:write') && !hasPermission(session.permissions, 'distribution:issue')) {
     return responseError('Forbidden', 403)
   }
@@ -71,17 +74,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   } catch (error: unknown) {
     return handleError(error, 'Failed to process distribution request')
   }
+  })
 }
 
 async function createBatch(tx: Transaction, input: BatchInput, userId: string) {
   const match = await tx.match.findUnique({ where: { id: input.matchId }, select: { id: true } })
   if (!match) throw new LifecycleRuleError('Match not found', 404)
   const batch = await tx.distributionBatch.create({
-    data: {
+    data: ownedByTenant({
       batchNumber: `DIST-${new Date().getUTCFullYear()}-${randomUUID()}`,
       matchId: input.matchId, officerId: userId, distributionMethod: input.distributionMethod,
       status: 'PREPARING', notes: input.notes, preparedAt: new Date(),
-    },
+    }),
     include: { match: { select: { id: true, title: true } }, officer: { select: { id: true, fullName: true } } },
   })
   await audit(tx, userId, batch.matchId, 'DISTRIBUTION_BATCH', batch.id, 'CREATE_BATCH', {}, { batchNumber: batch.batchNumber, status: batch.status, distributionMethod: batch.distributionMethod }, input.notes ?? undefined)
@@ -168,7 +172,7 @@ async function issueAllocations(tx: Transaction, input: IssueInput, userId: stri
       if (serialUpdate.count !== item.quantity) throw new LifecycleRuleError('One or more ticket serials are unavailable', 409)
     }
     const issuance = await tx.ticketIssuance.create({
-      data: {
+      data: ownedByTenant({
         ...(keyPrefix && index === 0 ? { id: `issue-${createHash('sha256').update(keyPrefix).digest('hex')}` } : {}),
         issuanceNumber: keyPrefix ? `${keyPrefix}${fingerprint}-${String(index).padStart(3, "0")}` : `ISS-${new Date().getUTCFullYear()}-${randomUUID()}`,
         batchId: batch.id, allocationItemId: allocation.id, matchId: allocation.allocation.matchId,
@@ -181,7 +185,7 @@ async function issueAllocations(tx: Transaction, input: IssueInput, userId: stri
         recipientIdType: item.recipientIdType, recipientIdNumber: item.recipientIdNumber,
         recipientSignature: item.recipientSignature, acknowledgementRef: item.acknowledgementRef,
         notes: item.notes ?? input.notes,
-      },
+      }),
     })
     const issuedBefore = poolIssued.get(allocation.inventoryPoolId) ?? allocation.inventoryPool.issuedQuantity
     const issuedAfter = issuedBefore + item.quantity
@@ -226,10 +230,10 @@ async function resolveBatch(tx: Transaction, input: IssueInput, allocations: All
     return batch
   }
   const batch = await tx.distributionBatch.create({
-    data: {
+    data: ownedByTenant({
       batchNumber: `DIST-${new Date().getUTCFullYear()}-${randomUUID()}`,
       matchId, officerId: userId, distributionMethod: input.distributionMethod ?? 'PHYSICAL', status: 'PREPARING', notes: input.notes, preparedAt: new Date(),
-    },
+    }),
   })
   await audit(tx, userId, matchId, 'DISTRIBUTION_BATCH', batch.id, 'CREATE_BATCH', {}, { batchNumber: batch.batchNumber }, input.notes ?? undefined)
   return batch
@@ -245,7 +249,7 @@ async function issueInventory(tx: Transaction, allocation: AllocationWithRelatio
 }
 
 async function audit(tx: Transaction, userId: string, matchId: string, entityType: string, entityId: string, action: string, oldValues: object, newValues: object, reason?: string) {
-  await tx.auditEvent.create({ data: { userId, matchId, entityType, entityId, action, oldValues: JSON.stringify(oldValues), newValues: JSON.stringify(newValues), changedFields: Object.keys(newValues), reason } })
+  await recordAudit(tx, { userId, matchId, entityType, entityId, action, oldValues: JSON.stringify(oldValues), newValues: JSON.stringify(newValues), changedFields: Object.keys(newValues), reason })
 }
 
 function handleError(error: unknown, fallback: string): NextResponse {

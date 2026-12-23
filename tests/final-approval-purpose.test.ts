@@ -1,4 +1,8 @@
 import { allocateFinalApproval } from '@/lib/final-approval-allocation'
+import { runWithTenantScope } from '@/lib/tenant-context'
+
+/** The scope an approval runs in: the approver is a user of one tenant (see api/approvals). */
+const TENANT = { kind: 'tenant', tenantId: 'tenant-1' } as const
 
 it('rejects Purchase stock for a Complimentary request and allocates all 25 after an explicit Purchase revision', async () => {
   const tx = {
@@ -18,7 +22,7 @@ it('rejects Purchase stock for a Complimentary request and allocates all 25 afte
     quotaAllocation: { update: jest.fn() },
     auditEvent: { create: jest.fn() },
   }
-  const allocate = (preferredType: string) => allocateFinalApproval(
+  const allocate = (preferredType: string) => runWithTenantScope(TENANT, () => allocateFinalApproval(
     tx as unknown as Parameters<typeof allocateFinalApproval>[0],
     {
       id: 'request', matchId: 'match-1', requesterId: 'requester', preferredType,
@@ -30,7 +34,7 @@ it('rejects Purchase stock for a Complimentary request and allocates all 25 afte
       }],
     } as Parameters<typeof allocateFinalApproval>[1],
     'step', 'approver', [{ requestItemId: 'request-line', approvedQuantity: 25 }], 25,
-  )
+  ))
 
   await expect(allocate('COMPLIMENTARY')).rejects.toThrow(/no eligible complimentary pools/)
   expect(tx.allocation.create).not.toHaveBeenCalled()
@@ -41,4 +45,8 @@ it('rejects Purchase stock for a Complimentary request and allocates all 25 afte
   })
   expect(tx.quotaPool.update).not.toHaveBeenCalled()
   expect(tx.quotaAllocation.update).not.toHaveBeenCalled()
+  // The audit event is filed under the approver's tenant, taken from the session scope.
+  expect(tx.auditEvent.create).toHaveBeenCalledWith(expect.objectContaining({
+    data: expect.objectContaining({ tenantId: 'tenant-1', entityType: expect.any(String), action: expect.any(String) }),
+  }))
 })

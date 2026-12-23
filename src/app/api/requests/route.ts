@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { generateRequestNumber } from '@/lib/utils'
 import { prisma } from '@/lib/prisma'
-import { hasPermission, hasRole, type SessionPayload } from '@/lib/auth'
-import { withApiHandler, ApiError } from '@/lib/api'
+import { hasPermission, hasRole, type SessionPayload } from '@/lib/auth-server'
+import { withApiHandler, ApiError } from '@/lib/api-server'
 import { requestCreateSchema, requestListQuerySchema } from '@/lib/validation'
 import { apiError } from '@/lib/api-core'
 import { MAX_REQUEST_ITEMS } from '@/lib/lifecycle-rules'
 import { ensureApprovalWorkflow } from '@/lib/approval-workflow'
+import { recordAudit } from '@/lib/audit'
+import { allOwnedByTenant, ownedByTenant } from '@/lib/tenant-context'
 
 export const GET = withApiHandler(async (request: NextRequest, session: SessionPayload) => {
   if (!hasPermission(session.permissions, 'requests:read')) return apiError('Forbidden', 403)
@@ -90,7 +92,7 @@ export const POST = withApiHandler(async (request: NextRequest, session: Session
     }
     const requestNumber = generateRequestNumber()
     const newRequest = await tx.request.create({
-      data: {
+      data: ownedByTenant({
         requestNumber,
         matchId: data.matchId,
         requesterId: data.requesterId,
@@ -110,12 +112,14 @@ export const POST = withApiHandler(async (request: NextRequest, session: Session
         internalNotes: data.internalNotes,
         submittedAt: data.status === 'SUBMITTED' ? new Date() : null,
         totalRequested: data.items.reduce((sum, item) => sum + item.requestedQuantity, 0),
+        // A nested create derives its tenant from the parent through the composite foreign key;
+        // the child must not be given one.
         items: { create: data.items.map((item) => ({ ...item, requesterId: item.requesterId || data.requesterId })) },
-      },
+      }),
       include: { items: { include: { ticketCategory: true } }, requester: true, match: true },
     })
     if (workflow) {
-      await tx.approvalStep.createMany({ data: workflow.steps.map((step, index) => ({
+      await tx.approvalStep.createMany({ data: allOwnedByTenant(workflow.steps.map((step, index) => ({
         requestId: newRequest.id,
         workflowId: workflow.id,
         stepDefinitionId: step.id,
@@ -126,9 +130,9 @@ export const POST = withApiHandler(async (request: NextRequest, session: Session
         assignedRoleId: step.approverRoleId,
         startedAt: index === 0 ? new Date() : null,
         deadlineAt: step.timeoutHours ? new Date(Date.now() + step.timeoutHours * 60 * 60 * 1000) : null,
-      })) })
+      }))) })
     }
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId,
       matchId: data.matchId,
       entityType: 'REQUEST',
@@ -136,7 +140,7 @@ export const POST = withApiHandler(async (request: NextRequest, session: Session
       action: data.status === 'SUBMITTED' ? 'SUBMIT' : 'CREATE',
       newValues: JSON.stringify({ requestNumber, status: data.status, totalRequested: newRequest.totalRequested }),
       changedFields: ['requestNumber', 'status', 'totalRequested'],
-    } })
+    })
     return newRequest
   })
   return NextResponse.json({ success: true, ...created }, { status: 201 })

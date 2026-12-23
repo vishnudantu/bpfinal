@@ -1,0 +1,31 @@
+[Unit]
+Description=Behind the Play SaaS Platform
+Documentation=https://behindtheplay.com/docs
+After=network.target
+
+[Service]
+Type=simple
+User=deploy
+WorkingDirectory=/opt/behind-the-play
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=behind-the-play
+EnvironmentFile=/opt/behind-the-play/.env
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+MemoryMax=2G
+CPUQuota=75%
+
+[Install]
+WantedBy=multi-user.target

@@ -1,20 +1,31 @@
+import { runInSessionScope } from '@/lib/tenant-context'
 jest.mock('@/lib/prisma', () => ({
   prisma: { $transaction: jest.fn() },
 }))
-jest.mock('@/lib/auth', () => ({
-  ...jest.requireActual('@/lib/auth'),
-  getSession: jest.fn(),
-}))
+jest.mock('@/lib/auth-server', () => {
+  // One typed mock, referenced by both getSession and its scope runner, so the session the
+  // suite configures through jest.mocked(getSession) is the one the handler is scoped to.
+  const mockGetSession = jest.fn<Promise<import('@/lib/auth-core').SessionPayload | null>, []>()
+  return {
+    ...jest.requireActual('@/lib/auth-server'),
+    getSession: mockGetSession,
+    withSessionScope: (fn: (session: unknown) => Promise<unknown>) =>
+      mockGetSession().then((session) => runInSessionScope(session, () => fn(session))),
+    withSessionOr: (fallback: unknown, fn: (session: unknown) => Promise<unknown>) =>
+      mockGetSession().then((session) => (session ? runInSessionScope(session, () => fn(session)) : fallback)),
+  }
+})
 
 import { NextRequest } from 'next/server'
 import { GET } from '@/app/api/quotas/route'
-import { getSession } from '@/lib/auth'
+import { getSession, type SessionPayload } from '@/lib/auth-server'
 import { prisma } from '@/lib/prisma'
 
 const request = () => new NextRequest('http://localhost/api/quotas?matchId=match-1&limit=1')
-const session = {
+const session: SessionPayload = {
   userId: 'tester', email: 'tester@example.test', fullName: 'Tester', roles: [],
   permissions: ['quotas:read', 'inventory:read'],
+  tenantId: null, tenantBranding: null,
 }
 const category = { ticketCategory: { id: 'cat-1', displayName: 'Suite' }, match: { title: 'Match 1' } }
 

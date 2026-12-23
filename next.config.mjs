@@ -41,6 +41,17 @@ const nextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }]
   },
+  async redirects() {
+    return [
+      {
+        // The public marketing page lives at "/" only. An older one used to be served here.
+        // Permanent, and the query string is kept, so saved links keep working.
+        source: '/landing',
+        destination: '/',
+        permanent: true,
+      },
+    ]
+  },
 }
 
 export default nextConfig

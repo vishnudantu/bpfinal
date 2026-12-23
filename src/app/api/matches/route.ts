@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { hasPermission, type SessionPayload } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission, type SessionPayload } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
 import { matchCreateSchema, matchListQuerySchema } from '@/lib/validation'
 import { apiError } from '@/lib/api-core'
+import { recordAudit } from '@/lib/audit'
+import { ownedByTenant } from '@/lib/tenant-context'
 
 export const GET = withApiHandler(async (request: NextRequest, session: SessionPayload) => {
   if (!hasPermission(session.permissions, 'matches:read')) return apiError('Forbidden', 403)
@@ -33,8 +35,8 @@ export const POST = withApiHandler(async (request: NextRequest, session: Session
   const venue = await prisma.venue.findUnique({ where: { id: data.venueId }, select: { id: true, isActive: true } })
   if (!venue?.isActive) return apiError('Select an active venue', 422)
   const match = await prisma.$transaction(async (tx) => {
-    const created = await tx.match.create({ data: { ...data, matchAdminId: session.userId }, include: { venue: true } })
-    await tx.auditEvent.create({ data: {
+    const created = await tx.match.create({ data: ownedByTenant({ ...data, matchAdminId: session.userId }), include: { venue: true } })
+    await recordAudit(tx, {
       userId: session.userId,
       matchId: created.id,
       entityType: 'MATCH',
@@ -42,7 +44,7 @@ export const POST = withApiHandler(async (request: NextRequest, session: Session
       action: 'CREATE',
       newValues: JSON.stringify({ title: data.title, matchDate: data.matchDate, venueId: data.venueId }),
       changedFields: ['title', 'matchDate', 'venueId'],
-    } })
+    })
     return created
   })
   return NextResponse.json({ success: true, match }, { status: 201 })

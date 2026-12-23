@@ -21,12 +21,12 @@ const statusOptions = [
 ]
 
 export default function ApprovalsPage() {
-  const { user, loading: sessionLoading } = useSession()
+  const { session, loading: sessionLoading } = useSession()
   const [search, setSearch] = useState("")
   const [status, setStatus] = useState("PENDING")
   const [page, setPage] = useState(1)
-  const canRead = Boolean(user?.permissions.includes("approvals:read"))
-  const canDecide = Boolean(user?.permissions.includes("approvals:decide"))
+  const canRead = Boolean(session?.permissions.includes("approvals:read"))
+  const canDecide = Boolean(session?.permissions.includes("approvals:decide"))
   const { data, loading, error, refresh } = useLifecycleData<ApprovalStepRecord>("approvals", {
     limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE, status,
   }, !sessionLoading && canRead)

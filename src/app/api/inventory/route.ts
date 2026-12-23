@@ -2,10 +2,12 @@ import { purposeAllocations, purposeBalances } from '@/lib/purpose-balances'
 import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { hasPermission, type SessionPayload } from '@/lib/auth'
-import { withApiHandler } from '@/lib/api'
+import { hasPermission, type SessionPayload } from '@/lib/auth-server'
+import { withApiHandler } from '@/lib/api-server'
 import { inventoryCreateSchema, inventoryListQuerySchema } from '@/lib/validation'
 import { apiError } from '@/lib/api-core'
+import { recordAudit } from '@/lib/audit'
+import { ownedByTenant } from '@/lib/tenant-context'
 
 export const GET = withApiHandler(async (request: NextRequest, session: SessionPayload) => {
   if (!hasPermission(session.permissions, 'inventory:read')) return apiError('Forbidden', 403)
@@ -63,17 +65,17 @@ export const POST = withApiHandler(async (request: NextRequest, session: Session
       const quota = await tx.quotaPool.findUnique({ where: { id: data.quotaPoolId }, select: { matchId: true, isActive: true } })
       if (!quota || quota.matchId !== data.matchId || !quota.isActive) return apiError('Quota must be active and belong to the match', 422)
     }
-    const created = await tx.inventoryPool.create({ data: {
+    const created = await tx.inventoryPool.create({ data: ownedByTenant({
       ...data,
       availableQuantity: data.totalQuantity,
       reservedQuantity: 0,
-    }, include: { ticketCategory: true, match: true } })
+    }), include: { ticketCategory: true, match: true } })
     await tx.match.update({ where: { id: data.matchId }, data: { totalInventory: { increment: data.totalQuantity } } })
-    await tx.auditEvent.create({ data: {
+    await recordAudit(tx, {
       userId: session.userId, matchId: data.matchId, entityType: 'INVENTORY', entityId: created.id,
       action: 'CREATE', newValues: JSON.stringify({ ticketCategoryId: data.ticketCategoryId, standName: data.standName, totalQuantity: data.totalQuantity }),
       changedFields: ['ticketCategoryId', 'standName', 'totalQuantity'],
-    } })
+    })
     return created
   })
   return NextResponse.json({ success: true, inventory }, { status: 201 })
