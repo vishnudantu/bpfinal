@@ -118,7 +118,7 @@ export default function PlatformTenantsPage() {
                       </div>
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-white">{t.name}</p>
-                        <p className="truncate font-mono text-xs text-white/40">{t.slug}.behindtheplay.com</p>
+                        <p className="truncate font-mono text-xs text-white/40">{t.slug}.behindplay.com</p>
                         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/40">
                           {t.sport && <span>Sport · {t.sport}</span>}
                           {t.state && <span>State · {t.state}</span>}

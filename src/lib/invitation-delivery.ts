@@ -38,7 +38,7 @@ export async function deliverInvitation(invitationId: string, token: string, app
   const invitation = await prisma.adminInvitation.findUnique({ where: { id: invitationId }, select: { id: true, email: true, fullName: true, tenantId: true } })
   if (!invitation) throw new Error('Invitation not found')
 
-  const link = `${appUrl}/invite/${invitation.id}?token=${token}`
+  const link = `${appUrl.replace(/\/+$/, '')}/invite?token=${encodeURIComponent(token)}`
   const subject = 'Your invitation to the Behindplay workspace'
   const html = `<p>Hi ${invitation.fullName},</p><p>You have been invited to administer an association workspace.</p><p><a href="${link}">Accept the invitation</a> — it expires in 24 hours.</p>`
 

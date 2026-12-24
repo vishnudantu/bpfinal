@@ -25,6 +25,21 @@ function isPublicPage(pathname: string): boolean {
 
 export async function middleware(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl
+  // Older invitations included an ID. Redemption still requires a valid single-use token.
+  if (/^\/invite\/[a-zA-Z0-9_-]+\/?$/.test(pathname)) {
+    const target = request.nextUrl.clone()
+    target.pathname = '/invite'
+    const response = NextResponse.redirect(target, 307)
+    response.headers.set('Cache-Control', 'no-store')
+    response.headers.set('Referrer-Policy', 'no-referrer')
+    return response
+  }
+  if (pathname === '/invite' || pathname === '/reset-password') {
+    const response = NextResponse.next()
+    response.headers.set('Cache-Control', 'no-store')
+    response.headers.set('Referrer-Policy', 'no-referrer')
+    return response
+  }
   if (pathname.startsWith('/api/') || isPublicPage(pathname)) {
     return NextResponse.next()
   }

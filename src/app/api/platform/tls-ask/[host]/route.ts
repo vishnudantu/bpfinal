@@ -44,7 +44,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ hos
     return NextResponse.json({ ok: false, reason: 'unauthorised_ask' }, { status: 403, headers: NO_STORE })
   }
 
-  const platformDomain = (process.env.PLATFORM_DOMAIN ?? 'behindtheplay.com').toLowerCase()
+  const platformDomain = (process.env.PLATFORM_DOMAIN ?? 'behindplay.com').toLowerCase()
   if (!host.toLowerCase().endsWith(`.${platformDomain}`)) {
     return NextResponse.json({ ok: false, reason: 'not_tenant_label' }, { status: 404, headers: NO_STORE })
   }
