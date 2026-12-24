@@ -20,7 +20,7 @@
  * authenticated administration. The tenant is decided from the session, which was read from
  * the database, never from a header alone.
  */
-import { normalizeHostname, resolveTenantHost, type TrustedHostConfig } from './tenant-host'
+import { normalizeHostname, resolveTenantHost } from './tenant-host'
 
 /** What a session is: the tenant it belongs to, or null for the platform administrator. */
 export interface SessionIdentity {

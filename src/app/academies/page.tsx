@@ -447,7 +447,7 @@ export default function AcademiesPage() {
       {/* Record baseline dialog */}
       <Dialog open={baselineOpen} onOpenChange={setBaselineOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Record skills baseline</DialogTitle><DialogDescription>Record a player's skills baseline for a cohort.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Record skills baseline</DialogTitle><DialogDescription>Record a player&apos;s skills baseline for a cohort.</DialogDescription></DialogHeader>
           <form onSubmit={submitBaseline} className="space-y-4">
             <div className="space-y-2"><Label>Cohort</Label><select value={baselineForm.cohortId} onChange={(e) => setBaselineForm({ ...baselineForm, cohortId: e.target.value })} className={selectClass}><option value="">Select…</option>{cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
             <div className="space-y-2"><Label>Player</Label><select value={baselineForm.personId} onChange={(e) => setBaselineForm({ ...baselineForm, personId: e.target.value })} className={selectClass}><option value="">Select…</option>{people.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}</select></div>
@@ -489,7 +489,7 @@ export default function AcademiesPage() {
       {/* Record attendance dialog */}
       <Dialog open={attendanceOpen} onOpenChange={setAttendanceOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Record attendance</DialogTitle><DialogDescription>Mark a player's attendance at a net session.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Record attendance</DialogTitle><DialogDescription>Mark a player&apos;s attendance at a net session.</DialogDescription></DialogHeader>
           <form onSubmit={submitAttendance} className="space-y-4">
             <div className="space-y-2"><Label>Session</Label><select value={attendanceForm.sessionId} onChange={(e) => setAttendanceForm({ ...attendanceForm, sessionId: e.target.value })} className={selectClass}><option value="">Select…</option>{sessions.map((s) => <option key={s.id} value={s.id}>{s.cohort.name} · {new Date(s.scheduledOn).toLocaleDateString()}</option>)}</select></div>
             <div className="space-y-2"><Label>Player</Label><select value={attendanceForm.personId} onChange={(e) => setAttendanceForm({ ...attendanceForm, personId: e.target.value })} className={selectClass}><option value="">Select…</option>{people.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}</select></div>
