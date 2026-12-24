@@ -16,7 +16,7 @@ import nodemailer from 'nodemailer';
 
 /** The transport exists only when a full set of credentials is configured. */
 export function smtpConfigured(): boolean {
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM } = process.env
+  const { SMTP_HOST, SMTP_USER, SMTP_PASSWORD, SMTP_FROM } = process.env
   return Boolean(SMTP_HOST && SMTP_USER && SMTP_PASSWORD && SMTP_FROM)
 }
 
