@@ -49,6 +49,8 @@ const ADDITIONALLY_RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'blog', 'shop', 'store', 'login', 'signin', 'sso', 'oauth', 'auth', 'id', 'account',
   'platform', 'root', 'system', 'internal', 'backoffice', 'cpanel', 'webdisk', 'autodiscover',
   'autoconfig', 'localhost', 'behindplay',
+  // Module 3: the full reserved-hostname list the SaaS owner must never be able to claim.
+  'www', 'app', 'admin', 'api', 'staging', 'status', 'mail', 'portal', 'billing', 'monitoring',
 ])
 
 /** True when `value` contains no control character (C0 or DEL). */
@@ -68,6 +70,8 @@ export function isReservedTenantSlug(slug: string): boolean {
 }
 
 /** Minimum length of an administrator password set by the platform. */
+// Kept for the legacy reset path; the new invitation flow lets the administrator set their own
+// password, validated by the centralised password policy (lib/password-policy).
 export const MINIMUM_ADMIN_PASSWORD_LENGTH = 16
 /** Longest password accepted: bounds the work bcrypt is asked to do (it reads 72 bytes). */
 const MAXIMUM_PASSWORD_LENGTH = 128
@@ -102,12 +106,16 @@ const brandingSchema = z.object({
  */
 const onboardingSchema = z.object({
   organisationName: z.string().trim().min(2).max(120).refine(hasNoControlCharacter, 'Must not contain control characters'),
+  shortName: z.string().trim().max(60).refine(hasNoControlCharacter, 'Must not contain control characters').optional(),
+  associationType: z.string().trim().max(60).optional(),
+  sport: z.string().trim().max(60).optional(),
+  state: z.string().trim().max(60).optional(),
   slug: z.string().trim().max(SLUG_MAX_LENGTH)
     .refine((slug) => SLUG.test(slug), 'Use lower-case letters and digits separated by single hyphens')
     .refine((slug) => !isReservedTenantSlug(slug), 'That address is reserved and cannot be used for a tenant'),
   administratorFullName: z.string().trim().min(2).max(150).refine(hasNoControlCharacter, 'Must not contain control characters'),
   administratorEmail: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
-  administratorPassword: z.string().min(MINIMUM_ADMIN_PASSWORD_LENGTH, 'Password must be at least 16 characters').max(MAXIMUM_PASSWORD_LENGTH),
+  administratorMobileNumber: z.string().trim().max(30).optional(),
   branding: brandingSchema.optional(),
 }).strict()
 
@@ -115,7 +123,8 @@ export type OnboardingRequest = z.infer<typeof onboardingSchema>
 
 /** Names of the fields a validation problem is reported against; used for a stable error shape. */
 export type OnboardingField =
-  | 'organisationName' | 'slug' | 'administratorFullName' | 'administratorEmail' | 'administratorPassword' | 'branding'
+  | 'organisationName' | 'shortName' | 'associationType' | 'sport' | 'state' | 'slug'
+  | 'administratorFullName' | 'administratorEmail' | 'administratorMobileNumber' | 'branding'
 
 /**
  * Parses and validates an onboarding request.

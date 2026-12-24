@@ -24,9 +24,18 @@ model Tenant {
   /// A disabled tenant cannot sign in and its sessions resolve to no session.
   isActive    Boolean   @default(true)
   deactivatedAt DateTime?
+  /// Short display name (optional), e.g. "ACA".
+  shortName   String?
+  /// Association type / sport / state, captured at onboarding (optional).
+  associationType String?
+  sport        String?
+  state        String?
+  /// Automated provisioning state machine (see Module 5).
+  provisioningStatus String @default("DRAFT")
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  invitations AdminInvitation[]
   users User[]
   venueRows             Venue[]   @relation("VenueTenant")
   matchRows             Match[]   @relation("MatchTenant")
@@ -103,6 +112,69 @@ model Tenant {
   officialRows           Official[]   @relation("OfficialTenant")
   officialAppointmentRows OfficialAppointment[]   @relation("OfficialAppointmentTenant")
   registrationActionRows RegistrationAction[]   @relation("RegistrationActionTenant")
+}
+
+/// A pending administrator invitation for a tenant. Stores only a hash of the single-use token.
+/// Platform-owned (no tenantId): the platform administrator issues it, before the tenant's first
+/// administrator has an account. A resend invalidates the previous token; tokens expire after 24h.
+model AdminInvitation {
+  id           String    @id @default(cuid())
+  tenantId     String
+  /// SHA-256 of the random token. The token itself is never stored and never logged.
+  tokenHash    String    @unique
+  email        String
+  fullName     String
+  mobileNumber String?
+  /// PENDING | SENT | ACCEPTED | REVOKED | EXPIRED
+  status       String    @default("PENDING")
+  /// PENDING | DELIVERED | SKIPPED. DELIVERED only when the provider confirmed the send.
+  deliveryStatus String  @default("PENDING")
+  expiresAt    DateTime
+  acceptedAt   DateTime?
+  revokedAt    DateTime?
+  /// Count of email send attempts, for bounded retry reporting.
+  sendAttempts Int       @default(0)
+  lastSentAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
+  @@index([email])
+}
+
+/// A single-use, expiring reset of an account's password (forgot-password flow). Only the SHA-256
+/// of the token is stored. Using it revokes the account's existing sessions.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  /// SHA-256 of the random token. The token itself is never stored and never logged.
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// One background provisioning attempt for a tenant, with bounded backoff between retries.
+/// Platform-owned: it records what the platform provisioned, for which tenant.
+model ProvisioningJob {
+  id          String    @id @default(cuid())
+  tenantId    String
+  /// DRAFT | PROVISIONING | INVITATION_PENDING | INVITATION_SENT | HTTPS_PENDING | WORKSPACE_READY | ACTIVE | FAILED | SUSPENDED
+  state       String    @default("DRAFT")
+  attempts    Int       @default(0)
+  nextRunAt   DateTime
+  lastError   String?
+  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime  @default(now())
+
+  @@unique([tenantId, id])
+  @@index([state, nextRunAt])
 }
 
 /// Administrative profile of one tenant. One row per tenant. Values are tenant-owned: two
@@ -535,6 +607,7 @@ model User {
   transferDecisions     PlayerTransfer[]     @relation("TransferDecidedBy")
   registrationActions   RegistrationAction[] @relation("RegistrationActionActor")
   registrationEligibilityDecided RegistrationEligibility[] @relation("RegistrationEligibilityBy")
+  passwordResetTokens PasswordResetToken[]
 
   @@index([email])
   @@index([mobileNumber])

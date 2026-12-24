@@ -3,7 +3,6 @@ import type { SessionPayload } from '@/lib/auth-client'
 import {
   isReservedTenantSlug,
   isValidTenantSlug,
-  MINIMUM_ADMIN_PASSWORD_LENGTH,
 } from '@/lib/platform-onboarding'
 
 /**
@@ -19,9 +18,6 @@ import {
  * This module is pure: it imports no React and touches no network, so the rules and the access
  * decision below can be unit-tested directly.
  */
-
-/** Longest password accepted: bounds the work bcrypt is asked to do (it reads 72 bytes). */
-const MAXIMUM_PASSWORD_LENGTH = 128
 
 /** The platform domain a tenant's address sits beneath; used only for the address illustration. */
 export const TENANT_ADDRESS_DOMAIN = 'behindplay.com'
@@ -68,24 +64,17 @@ const slugField = z.string().trim().min(1, 'Enter an address for the organisatio
 export const onboardingFormSchema = z.object({
   organisationName: z.string().trim().min(2, 'Enter at least 2 characters').max(120, 'Enter at most 120 characters')
     .refine(hasNoControlCharacter, 'Must not contain control characters'),
+  shortName: z.string().trim().max(60).refine(hasNoControlCharacter, 'Must not contain control characters').optional(),
+  associationType: z.string().trim().max(60).optional(),
+  sport: z.string().trim().max(60).optional(),
+  state: z.string().trim().max(60).optional(),
   slug: slugField,
   administratorFullName: z.string().trim().min(2, 'Enter at least 2 characters').max(150, 'Enter at most 150 characters')
     .refine(hasNoControlCharacter, 'Must not contain control characters'),
   administratorEmail: z.string().trim().email('Enter a valid email address').max(254, 'Enter at most 254 characters'),
-  administratorPassword: z.string()
-    .min(MINIMUM_ADMIN_PASSWORD_LENGTH, `Password must be at least ${MINIMUM_ADMIN_PASSWORD_LENGTH} characters`)
-    .max(MAXIMUM_PASSWORD_LENGTH, `Password must be at most ${MAXIMUM_PASSWORD_LENGTH} characters`),
-  confirmPassword: z.string().min(1, 'Confirm the password'),
+  administratorMobileNumber: z.string().trim().max(30).optional(),
   primaryColor: optionalColorField,
   secondaryColor: optionalColorField,
-}).superRefine((values, context) => {
-  if (values.confirmPassword.length > 0 && values.administratorPassword !== values.confirmPassword) {
-    context.addIssue({
-      code: 'custom',
-      path: ['confirmPassword'],
-      message: 'Passwords do not match',
-    })
-  }
 })
 
 export type OnboardingFormValues = z.infer<typeof onboardingFormSchema>
@@ -93,41 +82,53 @@ export type OnboardingFormValues = z.infer<typeof onboardingFormSchema>
 /** The form's fields by name; a server `details[].field` is mapped onto one of these. */
 export type OnboardingFormField =
   | 'organisationName'
+  | 'shortName'
+  | 'associationType'
+  | 'sport'
+  | 'state'
   | 'slug'
   | 'administratorFullName'
   | 'administratorEmail'
-  | 'administratorPassword'
-  | 'confirmPassword'
+  | 'administratorMobileNumber'
   | 'primaryColor'
   | 'secondaryColor'
 
 /**
- * The fields the API accepts, which is what the form sends. `confirmPassword` is form-only and
- * is stripped; branding colours travel under `branding` as the API expects.
+ * The fields the API accepts, which is what the form sends. There is no password: the
+ * administrator sets one when they accept the invitation. Branding colours travel under
+ * `branding` as the API expects.
  */
 export interface OnboardingRequestBody {
   organisationName: string
+  shortName?: string
+  associationType?: string
+  sport?: string
+  state?: string
   slug: string
   administratorFullName: string
   administratorEmail: string
-  administratorPassword: string
+  administratorMobileNumber?: string
   branding?: { primaryColor?: string; secondaryColor?: string }
 }
 
 /**
  * Builds the exact body the API accepts. The API rejects any key other than the ones it lists,
- * so `confirmPassword` is never sent, and `branding` is included only when a colour was chosen.
- * The password is carried in the body only: it is never put in a URL or logged.
+ * so `confirmPassword`/`administratorPassword` are gone, and `branding` is included only when a
+ * colour was chosen.
  */
 export function toOnboardingRequestBody(values: OnboardingFormValues): OnboardingRequestBody {
   const branding = { primaryColor: values.primaryColor || undefined, secondaryColor: values.secondaryColor || undefined }
   const hasBranding = branding.primaryColor !== undefined || branding.secondaryColor !== undefined
   return {
     organisationName: values.organisationName,
+    ...(values.shortName ? { shortName: values.shortName } : {}),
+    ...(values.associationType ? { associationType: values.associationType } : {}),
+    ...(values.sport ? { sport: values.sport } : {}),
+    ...(values.state ? { state: values.state } : {}),
     slug: values.slug,
     administratorFullName: values.administratorFullName,
     administratorEmail: values.administratorEmail,
-    administratorPassword: values.administratorPassword,
+    ...(values.administratorMobileNumber ? { administratorMobileNumber: values.administratorMobileNumber } : {}),
     ...(hasBranding ? { branding } : {}),
   }
 }

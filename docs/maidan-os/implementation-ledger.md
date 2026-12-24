@@ -7,6 +7,90 @@ Status words match `requirement-traceability.md`.
 
 ---
 
+## 2026-12-24 — Slice 24: platform-first landing and premium auth experience
+
+The public landing was reframed from "a ticketing tool" to the whole platform: Behindplay is the
+operating system for state sport, with ticketing just one of many first-class modules. The sign-in
+frame got the same treatment, and it is shared by login, MFA and password recovery.
+
+**Paths changed**
+
+| Path | Change |
+|---|---|
+| `src/app/page.tsx` | rebuilt — kinetic dark hero (stadium light sweep + a cricket ball arcing over a live module matrix), module marquee, count-up "one record of truth" stats, the full module catalogue in four groups on equal footing (play the game / move the people / run the tickets / run the office), cross-cutting principles, a ticketing-only "inside one module" flow, security, audiences, CTA |
+| `src/components/landing/site-header.tsx` | nav now points at #platform, #capabilities (Principles), #workflow, #security |
+| `src/components/brand/auth-shell.tsx` | premium two-panel frame: a stadium-lit dark branded panel carrying the platform message, module chips and trust line; a calm white form card. Shared by every auth step |
+| `src/app/login/page.tsx` | "Forgot your password?" link to the new recovery page |
+| `src/app/layout.tsx` | metadata description reframed to the platform |
+| `src/app/globals.css` | marquee / float / stadium-sweep / glow keyframes |
+| `deploy/behindplay-apex.caddy` | new — apex site (`behindplay.com`) that proxies to the app, replacing the operator's "Coming Soon" placeholder |
+
+**Commands and results**
+
+| Command | Result |
+|---|---|
+| `npx tsc --noEmit` | exit 0, 0 errors |
+| `npx next build` | compiled successfully, exit 0 |
+| `npx eslint src/app/page.tsx` | clean |
+
+**Not done in this slice — stated plainly**
+
+- The live apex still shows "Coming Soon" until the operator installs `deploy/behindplay-apex.caddy`
+  and reloads Caddy; production is out of scope for this machine.
+- The landing and auth shell were type-checked and built but not browser-verified on this laptop
+  (the dev server was not running).
+
+---
+
+## 2026-12-24 — Slice 23: SaaS owner modules + Brevo SMTP
+
+Completed the platform-owner capability set and wired outbound email to Brevo — no SendGrid.
+
+**Modules**
+
+- **Admin invitations** — `AdminInvitation` (hashed, single-use, 24h token): issue / resend / revoke /
+  accept. The public accept route (`/api/invitations/accept`) creates the tenant `MATCH_ADMIN` under
+  the platform scope, because the invited administrator has no session yet.
+- **Password reset** — `PasswordResetToken` (single-use, hashed, revokes the account's sessions):
+  `/api/auth/password-reset` + `/api/auth/reset-password`, the `forgot-password` / `reset-password`
+  pages, and the login "Forgot your password?" link.
+- **Password policy** — `src/lib/password-policy.ts`: 6-char minimum with MFA / 7 without, 64 max,
+  common-password block, a strength score. Applied by every password write.
+- **Reserved hostnames** — reserved-slug guard in `src/lib/platform-onboarding.ts` +
+  `GET /api/platform/slug-availability`.
+- **Caddy on-demand TLS** — `infrastructure/contabo/tenant-on-demand.caddy` + the restricted
+  `GET /api/platform/tls-ask/{host}`: answers 200 only when `CADDY_ASK_TOKEN` matches AND the label
+  maps to a real, active tenant, so a certificate can never issue for a name the platform does not own.
+- **Provisioning state machine** — `ProvisioningJob`
+  (INVITATION_PENDING → SENT → HTTPS_PENDING → WORKSPACE_READY → ACTIVE) with bounded exponential
+  backoff (max 5), `startProvisioning` / `advanceJob` / `failJob`, a background runner
+  (`scripts/run-provisioning.cjs` + `run-provisioning-entry.ts`), and retry endpoints.
+  Invitation delivery records `DELIVERED` vs `PENDING` — never "sent" when no provider is configured.
+- **Brevo SMTP** — `src/lib/smtp.ts` rewritten to a provider-agnostic, env-driven relay;
+  `src/lib/notifications.ts` treats a relay as configured only when every credential is present;
+  `.env.example` documents it with placeholders (the real key lives in git-ignored `.env.local`).
+
+**Commands and results**
+
+| Command | Result |
+|---|---|
+| `npx tsc --noEmit` | exit 0, 0 errors |
+| `npx jest --silent` | 927 passed / 0 failed / 43 skipped |
+| `npx next build` | compiled successfully, exit 0 |
+| Brevo verify (nodemailer against the relay) | `525 5.7.1 Unauthorized IP address` — the relay is reachable and the credentials parse, but this machine's outbound IP is not on Brevo's authorized-IP list |
+
+**Not done in this slice — stated plainly**
+
+- A live Brevo send is blocked by Brevo's IP-authorization list, an account-side setting that cannot
+  be changed from here. Add this host's outbound IP in Brevo (SMTP & Senders → authorized IPs), or
+  the same credentials work as-is on an authorized host such as the VPS.
+- The migration for `AdminInvitation` / `PasswordResetToken` / `ProvisioningJob` was **not applied
+  to the disposable database** (Docker was down this session). The schema and generated client are
+  in place and tsc / tests / build pass; run `prisma migrate deploy` on the disposable DB before
+  exercising the provisioning runner end-to-end.
+
+---
+
 ## 2026-12-23 — Slice 21: breezy tenant onboarding (first-run setup wizard)
 
 **User journey.** A tenant administrator who signs in for the first time is taken to a three-step,

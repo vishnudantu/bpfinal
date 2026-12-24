@@ -5,10 +5,10 @@ import Link from "next/link"
 import { BrandLogo } from "@/components/brand/brand-logo"
 
 export const LANDING_SECTIONS = [
+  { href: "#platform", label: "Modules" },
+  { href: "#capabilities", label: "Principles" },
   { href: "#workflow", label: "How it works" },
-  { href: "#capabilities", label: "Capabilities" },
   { href: "#security", label: "Security" },
-  { href: "#audiences", label: "Who it serves" },
 ] as const
 
 /**

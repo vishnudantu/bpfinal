@@ -9,7 +9,7 @@ const sourceSerif = Source_Serif_4({ subsets: ["latin"], style: ["normal", "ital
 
 const siteName = "Behindplay"
 const description =
-  "Sports administration and operations: ticket requests, approvals, quotas, inventory, distribution and gate scanning for associations, federations, leagues and stadium operators."
+  "The operating system for state sport: cricket operations, selection review, registrations, officials, ticketing, gate scanning and monitoring — one accountable platform for associations, federations and stadiums."
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://behindplay.com"),

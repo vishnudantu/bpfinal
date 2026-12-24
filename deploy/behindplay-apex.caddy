@@ -1,0 +1,36 @@
+# Behind The Play — apex (public landing) site
+#
+# Host-level Caddy site for the public apex host, behindplay.com. The apex serves the
+# application's own landing page (the platform's public home): Caddy terminates TLS and
+# proxies to the Compose-published application port on loopback only. The DNS for the apex
+# must point at this host before the certificate can issue.
+#
+# This replaces the "Coming Soon" placeholder the operator is currently serving on the apex:
+# after this site is installed and reloaded, the apex answers with the application's root page
+# instead of the static placeholder.
+#
+# `Host` is rewritten to the name the public requested, which is what the application resolves
+# the tenant from (apex = the platform domain, not a tenant label). X-Forwarded-Host is never
+# trusted and is dropped here as well.
+
+behindplay.com, www.behindplay.com {
+	encode zstd gzip
+
+	log {
+		output file /srv/behindtheplay/production/logs/caddy-access.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+		format json
+	}
+
+	reverse_proxy 127.0.0.1:3101 {
+		header_up -X-Forwarded-Host
+		header_up X-Forwarded-Proto {scheme}
+	}
+
+	header {
+		# The application sets its own Content-Security-Policy and friends; nothing is added here.
+		-Server
+	}
+}

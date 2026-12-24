@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { hashPassword } from '@/lib/auth-server'
 import { withApiHandler } from '@/lib/api-server'
 import { ApiError } from '@/lib/api-core'
 import { recordAudit } from '@/lib/audit'
 import { requirePlatformAdministrator } from '@/lib/tenant-context'
 import { parseTrustedHosts } from '@/lib/tenant-host'
+import { generateInvitationToken, INVITATION_TTL_MS } from '@/lib/admin-invitation'
+import { deliverInvitation } from '@/lib/invitation-delivery'
+import { startProvisioning, advanceJob } from '@/lib/provisioning'
 import {
   OnboardingConflictError,
   parseOnboardingRequest,
@@ -37,6 +39,20 @@ export const GET = withApiHandler(async (_request: NextRequest, session) => {
       isActive: true,
       createdAt: true,
       deactivatedAt: true,
+      provisioningStatus: true,
+      shortName: true,
+      associationType: true,
+      sport: true,
+      state: true,
+      // The open invitation (if any) and its delivery outcome are what the SaaS dashboard
+      // reports: whether the administrator has been invited, whether delivery was confirmed,
+      // and whether the tenant has an administrator yet.
+      invitations: {
+        where: { status: { in: ['PENDING', 'SENT'] } },
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { id: true, email: true, mobileNumber: true, status: true, deliveryStatus: true, expiresAt: true },
+      },
       _count: { select: { users: true } },
     },
   })
@@ -85,8 +101,8 @@ export const POST = withApiHandler(async (request: NextRequest, session) => {
     throw error
   }
 
-  // The password is hashed before the transaction opens, so the slow part holds no locks.
-  const passwordHash = await hashPassword(data.administratorPassword)
+  const { token, tokenHash } = generateInvitationToken()
+  const expiresAt = new Date(Date.now() + INVITATION_TTL_MS)
 
   const created = await prisma.$transaction(async (tx) => {
     // Uniqueness is checked first and answered as 409. The database's own unique constraints
@@ -103,6 +119,11 @@ export const POST = withApiHandler(async (request: NextRequest, session) => {
         slug: data.slug,
         domain: data.slug,
         isActive: true,
+        shortName: data.shortName ?? null,
+        associationType: data.associationType ?? null,
+        sport: data.sport ?? null,
+        state: data.state ?? null,
+        provisioningStatus: 'INVITATION_PENDING',
         branding: {
           name: data.organisationName,
           logo: data.branding?.logoUrl ?? null,
@@ -113,31 +134,29 @@ export const POST = withApiHandler(async (request: NextRequest, session) => {
       select: { id: true, slug: true, name: true, domain: true },
     })
 
-    // The first administrator: active, inside the new tenant, no second factor until they enrol
-    // one. No mobile number, employee id, designation or department is invented for them.
-    const administrator = await tx.user.create({
+    // The invitation is issued instead of a password: only its hash is stored. The administrator
+    // creates their own password when they accept it. No administrator User row is created yet.
+    const invitation = await tx.adminInvitation.create({
       data: {
+        tenantId: tenant.id,
+        tokenHash,
         email: data.administratorEmail,
         fullName: data.administratorFullName,
-        passwordHash,
-        isActive: true,
-        mfaEnabled: false,
-        tenantId: tenant.id,
-        roleAssignments: {
-          create: {
-            roleId: await administratorRoleId(tx),
-            assignedBy: session.userId,
-            scope: 'GLOBAL',
-            matchId: null,
-            isActive: true,
-          },
-        },
+        mobileNumber: data.administratorMobileNumber ?? null,
+        status: 'PENDING',
+        expiresAt,
       },
-      select: { id: true, email: true, fullName: true },
+      select: { id: true },
     })
 
+    // The provisioning job is the tenant's onboarding state machine (Module 5). It starts in
+    // INVITATION_PENDING, matching the tenant's provisioningStatus, and is advanced by the
+    // background runner as delivery and acceptance are observed.
+    const job = await startProvisioning(tx, session, tenant.id)
+    await advanceJob(tx, { id: job.id, tenantId: tenant.id }, 'INVITATION_PENDING')
+
     // The platform administrator records what it did against the tenant it created. The audit
-    // entry holds no password: only which account was created and which role it was given.
+    // entry holds no password and no invitation token.
     await recordAudit(tx, {
       userId: session.userId,
       entityType: 'TENANT',
@@ -145,23 +164,27 @@ export const POST = withApiHandler(async (request: NextRequest, session) => {
       action: 'CREATE',
       newValues: JSON.stringify({
         slug: tenant.slug, name: tenant.name, domain: tenant.domain,
-        administratorId: administrator.id, administratorEmail: administrator.email, administratorRole: TENANT_ADMINISTRATOR_ROLE,
+        administratorEmail: data.administratorEmail, administratorRole: TENANT_ADMINISTRATOR_ROLE,
       }),
       changedFields: ['name', 'slug', 'domain', 'administrator'],
       severity: 'WARNING',
     }, tenant.id)
 
-    return { tenant, administrator }
+    return { tenant, invitation, job }
   })
 
-  // What is returned is what the operator needs to proceed, and nothing secret: no password,
-  // no password hash, no session. Whether the new address actually answers is not claimed here.
+  // Delivery is attempted after the transaction commits, so a send never holds the commit's
+  // locks. Without a configured provider this records the invitation as PENDING (not delivered);
+  // it is never claimed as sent.
+  const delivery = await deliverInvitation(created.invitation.id, token, `${process.env.APP_URL ?? ''}`.replace(/\/$/, '') || 'https://app.behindplay.com')
+
+  // What is returned is what the operator needs to proceed. The invitation token is returned
+  // exactly once so the operator can deliver it; it is never stored or logged by this route.
   return NextResponse.json({
     success: true,
     tenant: { id: created.tenant.id, slug: created.tenant.slug, name: created.tenant.name },
-    administrator: { id: created.administrator.id, email: created.administrator.email, fullName: created.administrator.fullName, role: TENANT_ADMINISTRATOR_ROLE },
-    // DNS and the reverse proxy are configured outside the application; until they are, the
-    // address does not answer. The response says so rather than reporting the tenant as live.
+    administrator: { email: data.administratorEmail, fullName: data.administratorFullName, role: TENANT_ADMINISTRATOR_ROLE },
+    invitation: { token, expiresAt: expiresAt.toISOString(), deliveryStatus: delivery.deliveryStatus },
     hostProvisioned: false,
   }, { status: 201, headers: NO_STORE })
 })
@@ -214,19 +237,6 @@ async function existingConflicts(
   return null
 }
 
-/**
- * The id of the role a tenant's first administrator is given.
- *
- * The role is found by name, from a constant; the request never names a role. If the
- * application's own role definitions are missing the tenant-administration role, onboarding
- * cannot proceed and the whole transaction is rolled back rather than creating a tenant whose
- * administrator could do nothing, or giving it a broader role than intended.
- */
-async function administratorRoleId(tx: Prisma.TransactionClient): Promise<string> {
-  const role = await tx.role.findFirst({
-    where: { name: TENANT_ADMINISTRATOR_ROLE, isActive: true },
-    select: { id: true },
-  })
-  if (!role) throw new Error(`The tenant administrator role "${TENANT_ADMINISTRATOR_ROLE}" is missing or inactive`)
-  return role.id
-}
+// The tenant-administrator role id resolution moved to lib/admin-invitation (shared with the
+// invitation accept route). This file no longer needs it; it was previously only used to create
+// the first administrator, which the invitation flow now does at acceptance time.

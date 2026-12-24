@@ -47,7 +47,6 @@ interface CreatedTenant {
 }
 
 interface CreatedAdministrator {
-  id: string
   email: string
   fullName: string
   role: string
@@ -57,6 +56,7 @@ interface OnboardingSuccess {
   success: true
   tenant: CreatedTenant
   administrator: CreatedAdministrator
+  invitation: { token: string; expiresAt: string }
   hostProvisioned: boolean
 }
 
@@ -135,8 +135,8 @@ function TenantOnboardingForm() {
     <div className="max-w-2xl">
       <h1 className="text-2xl font-semibold tracking-tight text-brand-ink">Create a tenant</h1>
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-        This creates the organisation and its first administrator. The administrator signs in to the new
-        organisation with the email and password you set here.
+        This creates the association and sends an invitation to its first administrator, who sets their own
+        password and enrols MFA before signing in.
       </p>
       <OnboardingCard />
     </div>
@@ -177,8 +177,9 @@ function TenantOnboardingFormFields({ onSuccess }: TenantOnboardingFormFieldsPro
     // same schema instead of throwing (see lib/validation/form-resolver).
     resolver: formResolver(onboardingFormSchema),
     defaultValues: {
-      organisationName: "", slug: "", administratorFullName: "", administratorEmail: "",
-      administratorPassword: "", confirmPassword: "", primaryColor: "", secondaryColor: "",
+      organisationName: "", shortName: "", associationType: "", sport: "", state: "",
+      slug: "", administratorFullName: "", administratorEmail: "", administratorMobileNumber: "",
+      primaryColor: "", secondaryColor: "",
     },
   })
 
@@ -251,13 +252,47 @@ function OrganisationSection({ form, slug }: { form: FormBag; slug: string | und
     >
       <TextField
         id="organisationName"
-        label="Organisation name"
+        label="Association name"
         error={form.errors.organisationName?.message}
         {...form.register("organisationName")}
         autoComplete="organization"
         disabled={form.busy}
         maxLength={120}
       />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField
+          id="shortName"
+          label="Short name (optional)"
+          error={form.errors.shortName?.message}
+          {...form.register("shortName")}
+          disabled={form.busy}
+          maxLength={60}
+        />
+        <TextField
+          id="associationType"
+          label="Association type (optional)"
+          error={form.errors.associationType?.message}
+          {...form.register("associationType")}
+          disabled={form.busy}
+          maxLength={60}
+        />
+        <TextField
+          id="sport"
+          label="Sport (optional)"
+          error={form.errors.sport?.message}
+          {...form.register("sport")}
+          disabled={form.busy}
+          maxLength={60}
+        />
+        <TextField
+          id="state"
+          label="State (optional)"
+          error={form.errors.state?.message}
+          {...form.register("state")}
+          disabled={form.busy}
+          maxLength={60}
+        />
+      </div>
       <SlugField slug={slug} error={form.errors.slug?.message} register={form.register} disabled={form.busy} />
     </FormSection>
   )
@@ -267,7 +302,7 @@ function AdministratorSection({ form }: { form: FormBag }) {
   return (
     <FormSection
       title="Administrator"
-      description="The first account of the new organisation. It can create further accounts once it signs in."
+      description="The organisation's first administrator. They receive an invitation and set their own password."
     >
       <TextField
         id="administratorFullName"
@@ -291,37 +326,18 @@ function AdministratorSection({ form }: { form: FormBag }) {
         disabled={form.busy}
         maxLength={254}
       />
-      <PasswordFields form={form} />
+      <TextField
+        id="administratorMobileNumber"
+        label="Mobile number (optional)"
+        type="tel"
+        inputMode="tel"
+        error={form.errors.administratorMobileNumber?.message}
+        {...form.register("administratorMobileNumber")}
+        autoComplete="tel"
+        disabled={form.busy}
+        maxLength={30}
+      />
     </FormSection>
-  )
-}
-
-/** The password and its confirmation. Both use `new-password`: an account is being created. */
-function PasswordFields({ form }: { form: FormBag }) {
-  return (
-    <>
-      <TextField
-        id="administratorPassword"
-        label="Administrator password"
-        type="password"
-        hint="At least 16 characters. Share it with the administrator through a secure channel."
-        error={form.errors.administratorPassword?.message}
-        {...form.register("administratorPassword")}
-        autoComplete="new-password"
-        disabled={form.busy}
-        maxLength={128}
-      />
-      <TextField
-        id="confirmPassword"
-        label="Confirm password"
-        type="password"
-        error={form.errors.confirmPassword?.message}
-        {...form.register("confirmPassword")}
-        autoComplete="new-password"
-        disabled={form.busy}
-        maxLength={128}
-      />
-    </>
   )
 }
 
@@ -344,16 +360,16 @@ function SubmitRow({ busy }: { busy: boolean }) {
   return (
     <div className="flex flex-col gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-sm text-muted-foreground">
-        The new address will not be reachable until an operator configures DNS and HTTPS for it.
+        The administrator is sent an invitation to set their own password.
       </p>
       <Button type="submit" size="lg" loading={busy} disabled={busy} className="sm:w-auto">
         {busy ? (
           <>
             <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-            Creating tenant…
+            Creating association…
           </>
         ) : (
-          "Create tenant"
+          "Create Association & Send Invitation"
         )}
       </Button>
     </div>
@@ -561,8 +577,9 @@ function applyServerFailure(
 
 /** Maps a server field name onto a form field; a name the form has no input for yields nothing. */
 const FORM_FIELDS: readonly OnboardingFormField[] = [
-  "organisationName", "slug", "administratorFullName", "administratorEmail",
-  "administratorPassword", "confirmPassword", "primaryColor", "secondaryColor",
+  "organisationName", "shortName", "associationType", "sport", "state", "slug",
+  "administratorFullName", "administratorEmail", "administratorMobileNumber",
+  "primaryColor", "secondaryColor",
 ]
 
 function toFormField(field: string): OnboardingFormField | null {
@@ -574,11 +591,12 @@ function OnboardingSucceeded({ outcome }: { outcome: OnboardingSuccess }) {
   return (
     <div className="mt-6" aria-live="polite">
       <Alert>
-        <AlertTitle>Tenant created</AlertTitle>
+        <AlertTitle>Association created</AlertTitle>
         <AlertDescription>
           <p>
-            <span className="font-medium text-foreground">{outcome.tenant.name}</span> was created with its
-            administrator <span className="font-medium text-foreground">{outcome.administrator.email}</span>.
+            <span className="font-medium text-foreground">{outcome.tenant.name}</span> was created. An invitation has
+            been issued to <span className="font-medium text-foreground">{outcome.administrator.email}</span>; they will
+            set their own password when they accept it.
           </p>
         </AlertDescription>
       </Alert>
@@ -590,21 +608,9 @@ function OnboardingSucceeded({ outcome }: { outcome: OnboardingSuccess }) {
         <DD>{outcome.tenant.slug}.{TENANT_ADDRESS_DOMAIN}</DD>
         <DT>Administrator</DT>
         <DD>{outcome.administrator.fullName} ({outcome.administrator.email})</DD>
+        <DT>Invitation</DT>
+        <DD>Expires {new Date(outcome.invitation.expiresAt).toLocaleString()}</DD>
       </dl>
-
-      {!outcome.hostProvisioned && (
-        <Alert className="mt-6">
-          <AlertTitle>Not yet reachable</AlertTitle>
-          <AlertDescription>
-            <p>
-              The address <span className="font-medium text-foreground">{outcome.tenant.slug}.{TENANT_ADDRESS_DOMAIN}</span>{" "}
-              is reserved for this tenant but is <strong>not live yet</strong>. An operator still needs to configure
-              DNS and HTTPS for it before anyone can sign in there. Until then, the administrator account exists but
-              the organisation has no reachable address.
-            </p>
-          </AlertDescription>
-        </Alert>
-      )}
 
       <div className="mt-6 flex flex-wrap gap-3">
         <Button asChild variant="outline">

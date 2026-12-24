@@ -7,7 +7,7 @@ import { isModuleEnabled, moduleRequired, type ModuleKey } from './module-gate'
 
 // Re-export core utilities for convenience
 export { ApiError, errorResponse, parseJsonBody, parseQueryParams } from './api-core'
-import { ApiError, errorResponse } from './api-core'
+import { errorResponse } from './api-core'
 
 // ---------------------------------------------------------------------------
 // Auth + permission wrapper (server-only)

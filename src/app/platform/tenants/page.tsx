@@ -6,7 +6,15 @@ import { Building2, UserPlus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { formatDate } from "@/lib/utils"
+
+interface OpenInvitation {
+  id: string
+  email: string
+  mobileNumber: string | null
+  status: "PENDING" | "SENT" | "ACCEPTED" | "REVOKED" | "EXPIRED"
+  deliveryStatus: "PENDING" | "DELIVERED" | "SKIPPED"
+  expiresAt: string
+}
 
 interface TenantSummary {
   id: string
@@ -16,7 +24,36 @@ interface TenantSummary {
   isActive: boolean
   createdAt: string
   deactivatedAt: string | null
+  provisioningStatus: string
+  shortName: string | null
+  associationType: string | null
+  sport: string | null
+  state: string | null
+  invitations: OpenInvitation[]
   _count: { users: number }
+}
+
+function provisioningState(t: TenantSummary): { label: string; tone: "info" | "warn" | "success" | "muted" } {
+  switch (t.provisioningStatus) {
+    case "ACTIVE":
+      return { label: "Active workspace", tone: "success" }
+    case "WORKSPACE_READY":
+      return { label: "Workspace ready", tone: "success" }
+    case "HTTPS_PENDING":
+      return { label: "Awaiting administrator", tone: "warn" }
+    case "INVITATION_SENT":
+      return { label: "Invitation delivered", tone: "info" }
+    case "INVITATION_PENDING":
+      return { label: "Invitation pending delivery", tone: "warn" }
+    case "PROVISIONING":
+      return { label: "Provisioning", tone: "info" }
+    case "SUSPENDED":
+      return { label: "Suspended", tone: "muted" }
+    case "DRAFT":
+      return { label: "Draft", tone: "muted" }
+    default:
+      return { label: t.provisioningStatus || "Unknown", tone: "muted" }
+  }
 }
 
 /**
@@ -69,24 +106,53 @@ export default function PlatformTenantsPage() {
             <div className="p-6 text-sm text-white/50">No tenants yet.</div>
           ) : (
             <ul className="divide-y divide-white/10">
-              {tenants.map((t) => (
-                <li key={t.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/5 text-brand-cyan">
-                      <Building2 className="h-4 w-4" aria-hidden="true" />
+              {tenants.map((t) => {
+                const state = provisioningState(t)
+                const open = t.invitations[0] ?? null
+                const hasAdministrator = t._count.users > 0
+                return (
+                  <li key={t.id} className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/5 text-brand-cyan">
+                        <Building2 className="h-4 w-4" aria-hidden="true" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-white">{t.name}</p>
+                        <p className="truncate font-mono text-xs text-white/40">{t.slug}.behindtheplay.com</p>
+                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/40">
+                          {t.sport && <span>Sport · {t.sport}</span>}
+                          {t.state && <span>State · {t.state}</span>}
+                          {t.associationType && <span>{t.associationType}</span>}
+                          <span>{t._count.users} user{t._count.users === 1 ? "" : "s"}</span>
+                        </div>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-white">{t.name}</p>
-                      <p className="truncate font-mono text-xs text-white/40">{t.slug}.behindplay.com</p>
+                    <div className="flex flex-wrap shrink-0 items-center gap-x-4 gap-y-2">
+                      <div className="text-right text-xs">
+                        {open ? (
+                          <div>
+                            <p className="font-medium text-white/80">Admin · {open.email}</p>
+                            <p className="text-white/40">
+                              {open.deliveryStatus === "DELIVERED"
+                                ? "Invitation delivered"
+                                : open.status === "PENDING"
+                                  ? "Invitation pending delivery — email not configured"
+                                  : "Invitation sent, not yet accepted"}
+                            </p>
+                          </div>
+                        ) : (
+                          <div>
+                            <p className="font-medium text-white/80">Administrator</p>
+                            <p className="text-white/40">{hasAdministrator ? "Accepted and active" : "Not invited yet"}</p>
+                          </div>
+                        )}
+                      </div>
+                      <Badge variant={state.tone === "success" ? "success" : state.tone === "warn" ? "warning" : "secondary"}>{state.label}</Badge>
+                      <Badge variant={t.isActive ? "success" : "secondary"}>{t.isActive ? "Active" : "Disabled"}</Badge>
                     </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-4">
-                    <span className="text-xs text-white/40">{t._count.users} users</span>
-                    <span className="hidden text-xs text-white/40 sm:block">Since {formatDate(t.createdAt)}</span>
-                    <Badge variant={t.isActive ? "success" : "secondary"}>{t.isActive ? "Active" : "Disabled"}</Badge>
-                  </div>
-                </li>
-              ))}
+                  </li>
+                )
+              })}
             </ul>
           )}
         </CardContent>

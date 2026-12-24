@@ -1,5 +1,5 @@
 import { logger, logSecurityEvent } from './observability'
-import { sendEmail } from './smtp'
+import { sendEmail, smtpConfigured } from './smtp'
 import { BRAND_NAME } from './brand'
 
 export interface EmailPayload {
@@ -30,16 +30,16 @@ export class NotificationService {
    * Send an email. Falls back to logging if SMTP is not configured.
    */
   async sendEmail(payload: EmailPayload): Promise<boolean> {
-    const smtpHost = process.env.SMTP_HOST
-    if (!smtpHost) {
-      logger.info(payload, `[MOCK SMTP] Email sent to ${payload.to}: ${payload.subject}`)
-      return true
+    // A relay counts as configured only when every credential is present, so the "mock" log
+    // below means "nothing to send through" and never a half-configured, half-working relay.
+    if (!smtpConfigured()) {
+      logger.info(payload, `[MOCK SMTP] No email relay configured; logging to ${payload.to}: ${payload.subject}`)
+      return false
     }
 
     try {
-      // Use SendGrid SMTP transport
       await sendEmail(payload.to, payload.subject, payload.html, payload.text || '')
-      logger.info({ to: payload.to, subject: payload.subject }, 'Email sent via SendGrid')
+      logger.info({ to: payload.to, subject: payload.subject }, 'Email sent via configured SMTP relay')
       return true
     } catch (error) {
       logger.error({ error, to: payload.to }, 'Failed to send email')

@@ -10,6 +10,7 @@
  *   and User (an identity table that is tenant-scoped for reads in lib/tenant-prisma).
  */
 export const TENANT_OWNED_MODELS = [
+  'AdminInvitation',
   'Affiliation',
   'Allocation',
   'AllocationItem',
@@ -50,6 +51,7 @@ export const TENANT_OWNED_MODELS = [
   'PlayerTransfer',
   'Position',
   'PositionAppointment',
+  'ProvisioningJob',
   'QuotaAllocation',
   'QuotaPool',
   'QuotaTemplate',

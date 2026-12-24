@@ -91,8 +91,7 @@ describe('decideOnboardingAccess: the authorization decision behind /platform/on
 describe('onboardingFormSchema: the client mirrors the server rules', () => {
   const valid: OnboardingFormValues = {
     organisationName: 'Alpha Sports', slug: 'alpha-sports', administratorFullName: 'Ada Lovelace',
-    administratorEmail: 'ada@example.test', administratorPassword: 'correct-horse-battery',
-    confirmPassword: 'correct-horse-battery', primaryColor: '', secondaryColor: '',
+    administratorEmail: 'ada@example.test', primaryColor: '', secondaryColor: '',
   }
   const with_ = (patch: Partial<OnboardingFormValues>): OnboardingFormValues => ({ ...valid, ...patch })
   const issuesOf = (values: OnboardingFormValues) => {
@@ -132,20 +131,12 @@ describe('onboardingFormSchema: the client mirrors the server rules', () => {
     expect(issuesOf(with_({ slug: 'a'.repeat(64) }))).toEqual(['slug'])
   })
 
-  it('requires a password of at least 16 characters', () => {
-    expect(issuesOf(with_({ administratorPassword: 'a'.repeat(15), confirmPassword: 'a'.repeat(15) }))).toEqual(['administratorPassword'])
-    expect(issuesOf(with_({ administratorPassword: 'a'.repeat(16), confirmPassword: 'a'.repeat(16) }))).toEqual([])
-  })
-
-  it('reports a mismatch between the password and its confirmation', () => {
-    const result = onboardingFormSchema.safeParse(with_({ confirmPassword: 'something-else' }))
-    expect(result.success).toBe(false)
-    if (result.success) return
-    expect(result.error.issues).toEqual([expect.objectContaining({ path: ['confirmPassword'], message: 'Passwords do not match' })])
-  })
-
-  it('requires the confirmation to be filled in', () => {
-    expect(issuesOf(with_({ confirmPassword: '' }))).toEqual(['confirmPassword'])
+  it('does not ask for a password at all', () => {
+    // The administrator sets their own password when accepting the invitation, so the form
+    // carries no password field and no confirmation.
+    const accepted = onboardingFormSchema.safeParse(valid)
+    expect(accepted.success).toBe(true)
+    expect(Object.keys(toOnboardingRequestBody(accepted.success ? accepted.data : valid))).not.toContain('administratorPassword')
   })
 
   it('refuses control characters in the names', () => {
@@ -178,15 +169,15 @@ describe('onboardingFormSchema: the client mirrors the server rules', () => {
 describe('toOnboardingRequestBody: what is sent to POST /api/platform/tenants', () => {
   const parsed = (patch: Partial<OnboardingFormValues>) => onboardingFormSchema.parse({
     organisationName: 'Alpha Sports', slug: 'alpha-sports', administratorFullName: 'Ada Lovelace',
-    administratorEmail: 'ada@example.test', administratorPassword: 'correct-horse-battery',
-    confirmPassword: 'correct-horse-battery', primaryColor: '', secondaryColor: '',
+    administratorEmail: 'ada@example.test', primaryColor: '', secondaryColor: '',
     ...patch,
   })
 
-  it('sends only the keys the API accepts, and never the confirmation field', () => {
+  it('sends only the keys the API accepts, and never a password', () => {
     const body: Record<string, unknown> = { ...toOnboardingRequestBody(parsed({})) }
-    expect(Object.keys(body).sort()).toEqual(['administratorEmail', 'administratorFullName', 'administratorPassword', 'organisationName', 'slug'])
+    expect(Object.keys(body).sort()).toEqual(['administratorEmail', 'administratorFullName', 'organisationName', 'slug'])
     expect(body).not.toHaveProperty('confirmPassword')
+    expect(body).not.toHaveProperty('administratorPassword')
   })
 
   it('includes branding only when a colour was chosen', () => {

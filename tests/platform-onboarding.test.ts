@@ -34,22 +34,24 @@ interface StoredUser { id: string; email: string; fullName: string; passwordHash
 interface StoredTenant { id: string; name: string; slug: string; domain: string; isActive: boolean; branding: unknown }
 interface StoredAssignment { id: string; userId: string; roleId: string; assignedBy: string | null; scope: string; matchId: string | null; isActive: boolean }
 interface StoredAudit { entityType: string; entityId: string; action: string; tenantId: string | null; newValues: string | null; userId: string | null }
+interface StoredInvitation { id: string; tenantId: string; tokenHash: string; email: string; fullName: string; status: string; expiresAt: Date }
 
 interface Store {
   tenants: StoredTenant[]
   users: StoredUser[]
+  invitations: StoredInvitation[]
   assignments: StoredAssignment[]
   audits: StoredAudit[]
   roles: Array<{ id: string; name: string; isActive: boolean }>
   /** When set, the named write throws, as a failed statement would. */
-  failOn: 'user.create' | 'role.lookup' | 'roleAssignment.create' | 'audit.create' | null
+  failOn: 'user.create' | 'invitation.create' | 'role.lookup' | 'roleAssignment.create' | 'audit.create' | null
   /** When set, the tenant conflict pre-read reports nothing found, as it would mid-race. */
   skipConflictRead: boolean
 }
 
 function freshStore(): Store {
   return {
-    tenants: [], users: [], assignments: [], audits: [],
+    tenants: [], users: [], invitations: [], assignments: [], audits: [],
     roles: [{ id: 'role-match-admin', name: 'MATCH_ADMIN', isActive: true }, { id: 'role-super', name: 'SUPER_ADMIN', isActive: true }],
     failOn: null,
     skipConflictRead: false,
@@ -89,6 +91,13 @@ function recordingClient() {
           }
           pending.tenants.push(row)
           return Promise.resolve({ id: row.id, slug: row.slug, name: row.name, domain: row.domain })
+        }
+        if (name === 'AdminInvitation' && operation === 'create') {
+          if (store.failOn === 'invitation.create') return Promise.reject(new Error('simulated failure: invitation.create'))
+          const data = (args as { data: Record<string, unknown> }).data
+          const row: StoredInvitation = { id: nextId('invitation'), tenantId: String(data.tenantId), tokenHash: String(data.tokenHash), email: String(data.email), fullName: String(data.fullName), status: String(data.status), expiresAt: data.expiresAt as Date }
+          pending.invitations.push(row)
+          return Promise.resolve(row)
         }
         if (name === 'User' && operation === 'findUnique') {
           const where = ((args as Record<string, unknown>)?.where ?? {}) as { email?: string }
@@ -134,14 +143,14 @@ function recordingClient() {
 }
 
 /** Rows written inside the open transaction, applied to the store only when it commits. */
-const pending = { tenants: [] as StoredTenant[], users: [] as StoredUser[], assignments: [] as StoredAssignment[], audits: [] as StoredAudit[] }
+const pending = { tenants: [] as StoredTenant[], users: [] as StoredUser[], invitations: [] as StoredInvitation[], assignments: [] as StoredAssignment[], audits: [] as StoredAudit[] }
 
 function commit() {
-  store.tenants.push(...pending.tenants); store.users.push(...pending.users); store.assignments.push(...pending.assignments); store.audits.push(...pending.audits)
+  store.tenants.push(...pending.tenants); store.users.push(...pending.users); store.invitations.push(...pending.invitations); store.assignments.push(...pending.assignments); store.audits.push(...pending.audits)
   discard()
 }
 function discard() {
-  pending.tenants = []; pending.users = []; pending.assignments = []; pending.audits = []
+  pending.tenants = []; pending.users = []; pending.invitations = []; pending.assignments = []; pending.audits = []
 }
 
 const prismaMock = { $transaction: jest.fn(), $extends: undefined as unknown }
@@ -190,7 +199,6 @@ const VALID = {
   slug: 'example-sports',
   administratorFullName: 'Example Administrator',
   administratorEmail: 'admin@example.test',
-  administratorPassword: PASSWORD,
 }
 
 /** A request as the funnel hands it to the route. The Host is that of the administration address unless said otherwise. */
@@ -323,8 +331,6 @@ describe('POST /api/platform/tenants: validation', () => {
     ['a missing administrator name', { administratorFullName: '' }],
     ['an administrator email without an @', { administratorEmail: 'admin.example.test' }],
     ['an administrator email that is not an address', { administratorEmail: 'admin@' }],
-    ['a password of 15 characters', { administratorPassword: 'a'.repeat(15) }],
-    ['a password that is empty', { administratorPassword: '' }],
     ['a logo that is not a same-origin path', { branding: { logoUrl: 'https://evil.test/logo.png' } }],
     ['a logo with a query string', { branding: { logoUrl: '/logo.png?x=1' } }],
     ['a colour that is not six hex digits', { branding: { primaryColor: 'red' } }],
@@ -335,44 +341,12 @@ describe('POST /api/platform/tenants: validation', () => {
     expect(sent).toEqual([])
   })
 
-  it('refuses a password of 15 characters but accepts one of 16, so the minimum is exactly 16', async () => {
-    // Arrange: the boundary on both sides. A 15-character password is one below the minimum; a
-    // 16-character one is the shortest that satisfies it. The two together pin the exact number,
-    // which a single refusal could not: any smaller minimum would also refuse the empty string.
-    const fifteen = post({ ...VALID, administratorPassword: 'a'.repeat(15) })
-    const sixteen = post({ ...VALID, administratorPassword: 'a'.repeat(16) })
-
-    // Act
-    const refused = await createTenant(fifteen)
-
-    // Assert: the shorter one is refused by validation and sends nothing to the database at all.
-    expect(refused.status).toBe(400)
-    expect(sent).toEqual([])
-
-    // The shortest accepted password then passes, and creates the tenant.
-    sent.length = 0
-    const accepted = await createTenant(sixteen)
-    expect(accepted.status).toBe(201)
-    expect(store.tenants).toHaveLength(1)
-  })
-
-  it('refuses a password of 15 characters as a validation error naming the password field, before any query is sent', async () => {
-    // Arrange
-    const request = post({ ...VALID, administratorPassword: 'a'.repeat(15) })
-
-    // Act
+  it('does not ask for a password at all: the administrator sets one when accepting the invitation', async () => {
+    // A body that still carries a password key is refused by `.strict()`: the field no longer exists.
+    const request = post({ ...VALID, administratorPassword: 'a'.repeat(16) })
     const response = await createTenant(request)
-
-    // Assert: it is the schema's length rule that refuses it, not a later layer. The refusal is
-    // the validation envelope, its one detail is against the password field, and the message is
-    // the length rule's own. Nothing reached the database: not even the conflict pre-read ran.
     expect(response.status).toBe(400)
     expect(sent).toEqual([])
-    expect(await response.json()).toEqual({
-      success: false,
-      error: 'Invalid onboarding request',
-      details: [{ field: 'administratorPassword', message: 'Password must be at least 16 characters' }],
-    })
   })
 
   it.each([
@@ -435,7 +409,7 @@ describe('POST /api/platform/tenants: validation', () => {
     expect(tenant.domain).toBe('padded-slug')
     expect(tenant.name).toBe('Padded Association')
     // An email address is case-insensitive, so it is stored once, in lower case.
-    expect(store.users[0].email).toBe('admin@padded.test')
+    expect(store.invitations[0].email).toBe('admin@padded.test')
   })
 
   it('refuses an upper-case slug rather than silently changing the address asked for', async () => {
@@ -466,63 +440,42 @@ describe('POST /api/platform/tenants: validation', () => {
 describe('POST /api/platform/tenants: what it creates', () => {
   beforeEach(() => { jest.mocked(getSession).mockResolvedValue(PLATFORM) })
 
-  it('creates an active tenant, its administrator and exactly one role assignment', async () => {
+  it('creates an active tenant and a pending invitation, and no administrator account yet', async () => {
     const response = await createTenant(post())
     expect(response.status).toBe(201)
     expect(store.tenants).toHaveLength(1)
-    expect(store.users).toHaveLength(1)
-    expect(store.assignments).toHaveLength(1)
+    expect(store.invitations).toHaveLength(1)
+    expect(store.users).toHaveLength(0)
+    expect(store.assignments).toHaveLength(0)
     expect(store.tenants[0]).toMatchObject({ slug: 'example-sports', domain: 'example-sports', name: 'Example Sports Association', isActive: true })
   })
 
-  it('puts the administrator inside the new tenant, active, with no second factor enrolled', async () => {
-    await createTenant(post())
-    const user = store.users[0]
-    expect(user.tenantId).toBe(store.tenants[0].id)
-    expect(user.isActive).toBe(true)
-    expect(user.mfaEnabled).toBe(false)
-  })
-
-  it('assigns only the tenant-administration role, granted by the platform administrator', async () => {
-    await createTenant(post())
-    const assignment = store.assignments[0]
-    expect(store.roles.find((role) => role.id === assignment.roleId)?.name).toBe('MATCH_ADMIN')
-    expect(store.assignments.filter((item) => store.roles.find((role) => role.id === item.roleId)?.name === 'SUPER_ADMIN')).toHaveLength(0)
-    expect(assignment).toMatchObject({ userId: store.users[0].id, assignedBy: 'root', scope: 'GLOBAL', matchId: null, isActive: true })
-  })
-
-  it('invents no profile details for the administrator', async () => {
-    await createTenant(post())
-    expect(store.users[0]).toMatchObject({ mobileNumber: null, employeeId: null, designation: null, department: null })
-  })
-
-  it('stores a hash of the password, never the password', async () => {
-    await createTenant(post())
-    const stored = JSON.stringify(createdUsers())
-    expect(stored).not.toContain(PASSWORD)
-    expect(store.users[0].passwordHash).toMatch(/^\$2[aby]\$/)
-    expect(await require('@/lib/auth-server').verifyPassword(PASSWORD, store.users[0].passwordHash)).toBe(true)
-  })
-
-  it('never returns the password, a hash, or a session', async () => {
+  it('stores only a hash of the invitation token, never the raw token', async () => {
     const response = await createTenant(post())
-    const text = JSON.stringify(await response.json())
-    expect(text).not.toContain(PASSWORD)
-    expect(text).not.toMatch(/password|passwordHash|\$2[aby]\$/)
-    expect(response.headers.get('set-cookie')).toBeNull()
+    const body = await response.json()
+    const token = body.invitation.token as string
+    expect(token).toBeTruthy()
+    expect(store.invitations[0].tokenHash).toMatch(/^[0-9a-f]{64}$/)
+    // The raw token is returned once and never persisted.
+    expect(JSON.stringify(store.invitations)).not.toContain(token)
+    expect(store.invitations[0].tokenHash).not.toBe(token)
   })
 
   it('writes no operational record of any kind', async () => {
     await createTenant(post())
     const models = new Set(writes().map((query) => query.model))
-    expect([...models].sort()).toEqual(['AuditEvent', 'Tenant', 'User'])
+    // The tenant, its open invitation, the audit event, and the provisioning job (the onboarding
+    // state machine the background runner advances). No operational record of the invitation's
+    // raw token or the administrator's credentials is ever written.
+    expect([...models].sort()).toEqual(['AdminInvitation', 'AuditEvent', 'ProvisioningJob', 'Tenant'])
   })
 
-  it('records an audit event against the new tenant, holding no password', async () => {
-    await createTenant(post())
+  it('records an audit event against the new tenant, holding no token or password', async () => {
+    const response = await createTenant(post())
+    const token = (await response.json()).invitation.token as string
     expect(store.audits).toHaveLength(1)
     expect(store.audits[0]).toMatchObject({ entityType: 'TENANT', entityId: store.tenants[0].id, action: 'CREATE', tenantId: store.tenants[0].id, userId: 'root' })
-    expect(store.audits[0].newValues).not.toContain(PASSWORD)
+    expect(store.audits[0].newValues).not.toContain(token)
   })
 
   it('does not report the new address as live', async () => {
@@ -541,11 +494,11 @@ describe('POST /api/platform/tenants: what it creates', () => {
 
   it('leaves an existing tenant and an existing account untouched', async () => {
     await createTenant(post())
-    const before = JSON.stringify({ tenants: store.tenants, users: createdUsers(), assignments: store.assignments })
+    const before = JSON.stringify({ tenants: store.tenants, users: createdUsers(), invitations: store.invitations })
     sent.length = 0
     const response = await createTenant(post({ ...VALID, administratorEmail: 'someone-else@example.test' }))
     expect(response.status).toBe(409)
-    expect(JSON.stringify({ tenants: store.tenants, users: createdUsers(), assignments: store.assignments })).toBe(before)
+    expect(JSON.stringify({ tenants: store.tenants, users: createdUsers(), invitations: store.invitations })).toBe(before)
   })
 })
 
@@ -587,7 +540,7 @@ describe('POST /api/platform/tenants: conflicts', () => {
     const response = await createTenant(post({ ...VALID, administratorEmail: 'other@example.test' }))
     expect(response.status).toBe(500)
     expect(store.tenants).toHaveLength(1)
-    expect(store.users).toHaveLength(1)
+    expect(store.invitations).toHaveLength(1)
     expect(pending.tenants).toHaveLength(0)
   })
 })
@@ -599,39 +552,16 @@ describe('POST /api/platform/tenants: rollback', () => {
   beforeEach(() => { jest.mocked(getSession).mockResolvedValue(PLATFORM) })
 
   it.each([
-    ['the administrator', 'user.create', ['tenants']],
-    ['the role assignment', 'roleAssignment.create', ['tenants', 'users']],
-    ['the audit event', 'audit.create', ['tenants', 'users', 'assignments']],
+    ['the invitation', 'invitation.create', ['tenants']],
+    ['the audit event', 'audit.create', ['tenants', 'invitations']],
   ] as const)('creates nothing when %s cannot be written', async (_label, failOn, alreadyWritten) => {
     store.failOn = failOn
     const response = await createTenant(post())
     expect(response.status).toBe(500)
     // Whatever had been written before the failure is rolled back with it.
-    for (const table of ['tenants', 'users', 'assignments', 'audits'] as const) expect(store[table]).toHaveLength(0)
+    for (const table of ['tenants', 'users', 'invitations', 'assignments', 'audits'] as const) expect(store[table]).toHaveLength(0)
     expect(alreadyWritten.length).toBeGreaterThan(0)
     expect(pending.tenants).toHaveLength(0)
-  })
-
-  it('creates nothing when the tenant-administration role does not exist', async () => {
-    store.roles = [{ id: 'role-super', name: 'SUPER_ADMIN', isActive: true }]
-    const response = await createTenant(post())
-    expect(response.status).toBe(500)
-    expect(store.tenants).toHaveLength(0)
-    expect(store.users).toHaveLength(0)
-  })
-
-  it('never falls back to a broader role when the tenant-administration role is missing', async () => {
-    store.roles = [{ id: 'role-super', name: 'SUPER_ADMIN', isActive: true }]
-    await createTenant(post())
-    const assignmentWrites = writes().filter((query) => query.model === 'RoleAssignment')
-    expect(assignmentWrites).toHaveLength(0)
-  })
-
-  it('creates nothing when the tenant-administration role is inactive', async () => {
-    store.roles = [{ id: 'role-match-admin', name: 'MATCH_ADMIN', isActive: false }]
-    const response = await createTenant(post())
-    expect(response.status).toBe(500)
-    expect(store.tenants).toHaveLength(0)
   })
 })
 

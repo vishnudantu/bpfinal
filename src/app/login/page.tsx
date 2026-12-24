@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { useRouter, useSearchParams } from "next/navigation"
+import Link from "next/link"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 import { formResolver } from "@/lib/validation/form-resolver"
@@ -127,9 +128,12 @@ function LoginForm() {
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-4">
             <Label htmlFor="password">Password</Label>
-            <p className="text-right text-xs text-muted-foreground">
-              Forgot your password? Contact an administrator for a reset.
-            </p>
+            <Link
+              href="/forgot-password"
+              className="text-right text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              Forgot your password?
+            </Link>
           </div>
           <div className="relative">
             <Input
