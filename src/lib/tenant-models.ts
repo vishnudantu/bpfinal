@@ -96,6 +96,10 @@ export const TENANT_OWNED_MODELS = [
   'TicketSerial',
   'TicketValidity',
   'Venue',
+  'VenueAsset',
+  'VenueInspection',
+  'VenueWarranty',
+  'VenueZone',
 ] as const
 
 export type TenantOwnedModel = (typeof TENANT_OWNED_MODELS)[number]

@@ -118,6 +118,10 @@ model Tenant {
   efileRows              EFile[]           @relation("EFileTenant")
   efileNoteRows           EFileNote[]        @relation("EFileNoteTenant")
   efileMovementRows       EFileMovement[]    @relation("EFileMovementTenant")
+  venueZoneRows           VenueZone[]         @relation("VenueZoneTenant")
+  venueAssetRows          VenueAsset[]        @relation("VenueAssetTenant")
+  venueInspectionRows     VenueInspection[]   @relation("VenueInspectionTenant")
+  venueWarrantyRows       VenueWarranty[]     @relation("VenueWarrantyTenant")
   sessionAttendanceRows  SessionAttendance[] @relation("SessionAttendanceTenant")
   skillBaselineRows      SkillBaseline[]   @relation("SkillBaselineTenant")
   developmentPlanRows    DevelopmentPlan[] @relation("DevelopmentPlanTenant")
@@ -625,6 +629,7 @@ model User {
   efilesAsCustodian      EFile[]          @relation("EFileCustodian")
   efileNotesAsAuthor      EFileNote[]       @relation("EFileNoteAuthor")
   efileMovementsAsMover    EFileMovement[]   @relation("EFileMover")
+  venueInspectionsAsInspector VenueInspection[] @relation("VenueInspectionInspector")
 
   @@index([email])
   @@index([mobileNumber])
@@ -654,6 +659,7 @@ model Venue {
   @@index([tenantId])
 
   matches Match[]
+  zones VenueZone[]
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
   tenant                Tenant   @relation("VenueTenant", fields: [tenantId], references: [id], onDelete: Restrict)
   @@unique([tenantId, name])
@@ -3028,5 +3034,152 @@ model EFileMovement {
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
   tenant       Tenant   @relation("EFileMovementTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  @@unique([tenantId, id])
+}
+
+// ============================================
+// RELEASE 5: VENUE AND EVENT DELIVERY — FACILITIES MODULE (J1)
+// ============================================
+
+/// A venue zone: a stand, block, room, pitch square, or gate within a venue.
+/// Zones are the physical subdivisions used for ticketing, seating, and access control.
+model VenueZone {
+  id           String   @id @default(cuid())
+  venueId      String
+  /// Zone type: STAND | BLOCK | ROOM | PITCH_SQUARE | GATE | ENTRANCE | EXIT
+  zoneType     String
+  /// Unique zone code within the venue, e.g. "A", "BLOCK-3", "GATE-2"
+  code         String
+  /// Display name, e.g. "North Stand", "Block C", "Main Gate"
+  name         String
+  /// Capacity of this zone (for stands, rooms, etc.)
+  capacity     Int?
+  /// Access control: whether this zone requires special access
+  accessControlled Boolean @default(false)
+  /// QR code or reference for this zone
+  qrReference  String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  tenantId     String
+
+  @@unique([tenantId, venueId, code])
+  @@index([tenantId, venueId])
+
+  venue        Venue    @relation(fields: [tenantId, venueId], references: [tenantId, id], onDelete: Cascade)
+  assets       VenueAsset[]
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant       Tenant   @relation("VenueZoneTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  @@unique([tenantId, id])
+}
+
+/// A venue asset: a seat, piece of equipment, or physical item within a venue zone.
+/// Assets are tracked for maintenance, warranty, and failure history.
+model VenueAsset {
+  id           String   @id @default(cuid())
+  zoneId       String
+  /// Asset type: SEAT | LIGHT | SPEAKER | CAMERA | SCOREBOARD | FLOODLIGHT | GENERATOR | OTHER
+  assetType    String
+  /// Unique asset code within the zone, e.g. "SEAT-A12", "LIGHT-05"
+  code         String
+  /// Display name or description
+  name         String
+  /// Manufacturer and model
+  manufacturer String?
+  model        String?
+  /// QR code or reference for scanning
+  qrReference  String?
+  /// Installation date
+  installedOn  DateTime?
+  /// Asset status: ACTIVE | MAINTENANCE | RETIRED | DAMAGED
+  status       String   @default("ACTIVE")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  tenantId     String
+
+  @@unique([tenantId, zoneId, code])
+  @@index([tenantId, zoneId])
+  @@index([tenantId, assetType])
+
+  zone         VenueZone @relation(fields: [tenantId, zoneId], references: [tenantId, id], onDelete: Cascade)
+  inspections  VenueInspection[]
+  warranties   VenueWarranty[]
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant       Tenant    @relation("VenueAssetTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  @@unique([tenantId, id])
+}
+
+/// A venue inspection: a scheduled or ad-hoc check of a venue asset or zone.
+/// Inspections record the condition, any defects found, and whether the asset is fit for use.
+model VenueInspection {
+  id           String   @id @default(cuid())
+  assetId      String?
+  zoneId       String?
+  /// Inspection type: SCHEDULED | AD_HOC | PRE_EVENT | POST_EVENT | ANNUAL
+  inspectionType String
+  /// Inspector (user) who performed the inspection
+  inspectorId  String
+  /// Inspection date
+  inspectedOn  DateTime @default(now())
+  /// Condition: GOOD | FAIR | POOR | CRITICAL
+  condition    String
+  /// Defects or issues found (free text or structured JSON)
+  defects      Json?
+  /// Whether the asset/zone is fit for use
+  fitForUse    Boolean  @default(true)
+  /// Next inspection due date
+  nextInspectionOn DateTime?
+  /// Notes
+  notes        String?
+  createdAt    DateTime @default(now())
+  tenantId     String
+
+  @@index([tenantId, inspectedOn])
+  @@index([tenantId, assetId])
+  @@index([tenantId, zoneId])
+
+  asset        VenueAsset?  @relation(fields: [tenantId, assetId], references: [tenantId, id], onDelete: Cascade)
+  inspector    User         @relation("VenueInspectionInspector", fields: [inspectorId], references: [id], onDelete: Restrict)
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant       Tenant       @relation("VenueInspectionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  @@unique([tenantId, id])
+}
+
+/// A venue warranty or AMC (Annual Maintenance Contract) for an asset.
+/// Warranties track coverage period, provider, and renewal dates.
+model VenueWarranty {
+  id           String   @id @default(cuid())
+  assetId      String
+  /// Warranty type: MANUFACTURER | AMC | INSURANCE | EXTENDED
+  warrantyType String
+  /// Provider or vendor name
+  provider     String
+  /// Warranty/contract reference number
+  reference    String?
+  /// Coverage start date
+  coverageStart DateTime
+  /// Coverage end date
+  coverageEnd  DateTime
+  /// What is covered (free text)
+  coverage     String?
+  /// Cost of the warranty/contract
+  cost         Decimal?  @db.Decimal(10, 2)
+  /// Whether this warranty is currently active
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  tenantId     String
+
+  @@index([tenantId, assetId])
+  @@index([tenantId, coverageEnd])
+
+  asset        VenueAsset @relation(fields: [tenantId, assetId], references: [tenantId, id], onDelete: Cascade)
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant       Tenant     @relation("VenueWarrantyTenant", fields: [tenantId], references: [id], onDelete: Restrict)
   @@unique([tenantId, id])
 }
