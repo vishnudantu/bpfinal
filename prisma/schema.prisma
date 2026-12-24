@@ -115,6 +115,9 @@ model Tenant {
   academyCohortRows      AcademyCohort[]   @relation("AcademyCohortTenant")
   cohortMemberRows       CohortMember[]    @relation("CohortMemberTenant")
   netSessionRows         NetSession[]      @relation("NetSessionTenant")
+  efileRows              EFile[]           @relation("EFileTenant")
+  efileNoteRows           EFileNote[]        @relation("EFileNoteTenant")
+  efileMovementRows       EFileMovement[]    @relation("EFileMovementTenant")
   sessionAttendanceRows  SessionAttendance[] @relation("SessionAttendanceTenant")
   skillBaselineRows      SkillBaseline[]   @relation("SkillBaselineTenant")
   developmentPlanRows    DevelopmentPlan[] @relation("DevelopmentPlanTenant")
@@ -619,6 +622,9 @@ model User {
   skillBaselines        SkillBaseline[]     @relation("SkillBaselineRecorder")
   developmentPlans      DevelopmentPlan[]   @relation("DevelopmentPlanCreator")
   developmentReviews    DevelopmentReview[] @relation("DevelopmentReviewReviewer")
+  efilesAsCustodian      EFile[]          @relation("EFileCustodian")
+  efileNotesAsAuthor      EFileNote[]       @relation("EFileNoteAuthor")
+  efileMovementsAsMover    EFileMovement[]   @relation("EFileMover")
 
   @@index([email])
   @@index([mobileNumber])
@@ -2905,5 +2911,122 @@ model DevelopmentReview {
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
   tenant       Tenant          @relation("DevelopmentReviewTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  @@unique([tenantId, id])
+}
+
+// ============================================
+// RELEASE 4: ASSOCIATION OFFICE — EFILE MODULE (D10-D12)
+// ============================================
+
+/// An official eFile: a numbered case that tracks inward correspondence, movement between
+/// desks, decisions, and custodial ownership. Every eFile has a sequential number scoped to
+/// its tenant, a current custodian (the desk or user responsible), and a decision summary
+/// that records the final outcome. Movements are immutable history.
+model EFile {
+  id           String   @id @default(cuid())
+  /// Sequential number scoped to tenant, e.g. "EF/2026/0001"
+  number       String
+  /// Subject or title of the case
+  subject      String
+  /// Category, e.g. "CORRESPONDENCE", "GRANT", "APPOINTMENT", "DISCIPLINE"
+  category     String
+  /// Priority: LOW | NORMAL | HIGH | URGENT
+  priority     String   @default("NORMAL")
+  /// Current custodian: a user responsible for the file
+  custodianId  String?
+  /// Current desk or department (free text, e.g. "SECRETARY", "SELECTION COMMITTEE")
+  currentDesk  String?
+  /// Inward receipt date: when the file was received or opened
+  receivedOn   DateTime @default(now())
+  /// Due date for decision or action
+  dueOn        DateTime?
+  /// Status: OPEN | PENDING | DECIDED | CLOSED | ARCHIVED
+  status       String   @default("OPEN")
+  /// Decision summary: the final outcome or disposition
+  decision     String?
+  /// Decision date
+  decidedOn    DateTime?
+  /// Confidentiality: PUBLIC | INTERNAL | CONFIDENTIAL | RESTRICTED
+  classification String @default("INTERNAL")
+  /// Linked subject type and id, e.g. "SELECTION", "GRANT", "PERSON"
+  subjectType  String?
+  subjectId    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  tenantId     String
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status])
+  @@index([tenantId, custodianId])
+  @@index([tenantId, category])
+
+  custodian    User?    @relation("EFileCustodian", fields: [custodianId], references: [id], onDelete: SetNull)
+  notes        EFileNote[]
+  movements    EFileMovement[]
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant       Tenant   @relation("EFileTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  @@unique([tenantId, id])
+}
+
+/// A numbered note within an eFile. Notes are immutable once created; corrections are
+/// appended as new notes, never overwrites. Notes can be informal comments, official notes,
+/// or binding sanctions (D11, V6).
+model EFileNote {
+  id           String   @id @default(cuid())
+  efileId      String
+  /// Sequential note number within the eFile, e.g. "NOTE/1", "NOTE/2"
+  number       String
+  /// Note type: COMMENT (informal) | NOTE (official) | SANCTION (binding)
+  noteType     String   @default("NOTE")
+  /// The note content
+  content      String
+  /// Author of the note
+  authorId     String
+  /// Whether this note is a correction of a previous note
+  correctsNoteId String?
+  createdAt    DateTime @default(now())
+  tenantId     String
+
+  @@unique([tenantId, efileId, number])
+  @@index([tenantId, efileId])
+
+  efile        EFile    @relation(fields: [tenantId, efileId], references: [tenantId, id], onDelete: Cascade)
+  author       User     @relation("EFileNoteAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  correctsNote EFileNote? @relation("EFileNoteCorrection", fields: [tenantId, correctsNoteId], references: [tenantId, id], onDelete: SetNull)
+  correctedNotes EFileNote[] @relation("EFileNoteCorrection")
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant       Tenant   @relation("EFileNoteTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  @@unique([tenantId, id])
+}
+
+/// An immutable movement record: when an eFile is transferred from one desk/custodian to
+/// another, or when its status changes. Movements are append-only history.
+model EFileMovement {
+  id           String   @id @default(cuid())
+  efileId      String
+  /// The previous desk/custodian (null for initial receipt)
+  fromDesk     String?
+  fromCustodianId String?
+  /// The new desk/custodian
+  toDesk       String?
+  toCustodianId String?
+  /// The user who initiated the movement
+  movedById    String
+  /// Reason for the movement
+  reason       String?
+  /// Whether this movement changed the status
+  statusChange String?
+  movedOn      DateTime @default(now())
+  tenantId     String
+
+  @@index([tenantId, efileId, movedOn])
+
+  efile        EFile    @relation(fields: [tenantId, efileId], references: [tenantId, id], onDelete: Cascade)
+  mover        User     @relation("EFileMover", fields: [movedById], references: [id], onDelete: Restrict)
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant       Tenant   @relation("EFileMovementTenant", fields: [tenantId], references: [id], onDelete: Restrict)
   @@unique([tenantId, id])
 }

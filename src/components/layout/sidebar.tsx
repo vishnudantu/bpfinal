@@ -81,6 +81,12 @@ const navigation: NavGroup[] = [
     ],
   },
   {
+    title: "Association Office",
+    items: [
+      { title: "eFiles", href: "/efiles", icon: FolderOpen, permission: "org:read" },
+    ],
+  },
+  {
     title: "Ticketing",
     items: [
       { title: "Matches", href: "/matches", icon: Calendar, permission: "matches:read" },
