@@ -60,6 +60,8 @@ export interface SessionPayload {
   tenantBranding: TenantBranding | null
   roles: string[]
   permissions: string[]
+  /** True once the tenant has completed first-run setup (a TenantProfile row exists). */
+  tenantSetupComplete?: boolean
 }
 
 // `Tenant.branding` is an untyped Json column, so stored JSON must be validated before it

@@ -6,6 +6,7 @@ const prismaMock = {
   user: { findUnique: jest.fn(), update: jest.fn() },
   sessionToken: { create: jest.fn(), findUnique: jest.fn(), deleteMany: jest.fn() },
   tenant: { findUnique: jest.fn() },
+  tenantProfile: { findUnique: jest.fn() },
   $transaction: jest.fn(),
 }
 
@@ -111,6 +112,8 @@ beforeEach(() => {
   prismaMock.sessionToken.findUnique.mockResolvedValue({ id: 'session-1', userId: 'user-1', expiresAt: new Date(TEST_DATE.getTime() + 60_000) })
   prismaMock.sessionToken.create.mockResolvedValue({ id: 'session-1' })
   prismaMock.$transaction.mockImplementation(async (operations) => Promise.all(operations))
+  // First-run setup is complete by default so existing session tests are unaffected.
+  prismaMock.tenantProfile.findUnique.mockResolvedValue({ tenantId: 'tenant-1' })
 })
 
 afterEach(() => {
@@ -167,7 +170,7 @@ describe('revocable server-backed sessions', () => {
     await expect(getSession()).resolves.toEqual({
       userId: 'user-1', email: 'operator@example.test', fullName: 'Test Operator',
       roles: ['OPERATOR'], permissions: ['matches:read'],
-      tenantId: 'tenant-1', tenantBranding: null,
+      tenantId: 'tenant-1', tenantBranding: null, tenantSetupComplete: true,
     })
     expect(prismaMock.sessionToken.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { tokenHash: expect.any(String) } }))
     expect(prismaMock.user.findUnique).toHaveBeenCalledWith(expect.objectContaining({
@@ -398,7 +401,7 @@ describe('auth routes and safe redirects', () => {
       session: {
         userId: 'user-1', email: 'operator@example.test', fullName: 'Test Operator',
         roles: ['OPERATOR'], permissions: ['matches:read'],
-        tenantId: 'tenant-1', tenantBranding: null,
+        tenantId: 'tenant-1', tenantBranding: null, tenantSetupComplete: true,
       },
     })
     expect(JSON.stringify(body)).not.toContain('passwordHash')

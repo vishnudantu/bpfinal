@@ -1,8 +1,11 @@
 "use client"
 
+import * as React from "react"
 import { CalendarDays, CheckCircle2, FileText, Package, Ticket, TrendingUp, Users, Clock } from "lucide-react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { MainLayout } from "@/components/layout/main-layout"
+import { useSession } from "@/hooks/use-session"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -47,6 +50,16 @@ function loadDashboard(signal: AbortSignal): Promise<DashboardData> {
 
 export default function DashboardPage() {
   const { data, loading, error, retry } = useOperationData(loadDashboard)
+  const { session } = useSession()
+  const router = useRouter()
+
+  // A tenant that has never completed first-run setup is taken to the wizard first. Only an
+  // administrator (settings:write) completes it; a non-admin is never diverted.
+  React.useEffect(() => {
+    if (session && session.tenantId !== null && session.tenantSetupComplete === false && session.permissions.includes("settings:write")) {
+      router.replace("/setup")
+    }
+  }, [session, router])
 
   const upcomingMatches = (data?.matches.data?.matches ?? [])
     .filter((match) => match.status === "UPCOMING" || match.status === "ACTIVE")

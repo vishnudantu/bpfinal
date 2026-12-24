@@ -7,6 +7,46 @@ Status words match `requirement-traceability.md`.
 
 ---
 
+## 2026-12-23 — Slice 21: breezy tenant onboarding (first-run setup wizard)
+
+**User journey.** A tenant administrator who signs in for the first time is taken to a three-step,
+animated setup wizard (time zone + financial year, modules, season categories), not left on a
+blank dashboard. The session now carries `tenantSetupComplete`, so the redirect is decided from
+live database state, not a guess. Everything is editable later; the wizard is the friendly first
+mile, not a gate.
+
+**Paths changed**
+
+| Path | Change |
+|---|---|
+| `src/lib/tenant-profile.ts` | new — saveTenantProfile, hasTenantProfile, TENANT_MODULES |
+| `src/app/api/tenant-profile/route.ts` | new — GET + POST |
+| `src/app/setup/page.tsx` | new — 3-step animated wizard (motion) |
+| `src/lib/auth-core.ts` | SessionPayload + `tenantSetupComplete` |
+| `src/lib/auth-server.ts` | getSession reads the profile row to set the flag |
+| `src/app/dashboard/page.tsx` | redirects an admin with `tenantSetupComplete === false` to `/setup` |
+| `tests/tenant-profile.test.ts` | new — 2 tests |
+| `tests/auth.test.ts` | mock + expected session shape updated for the new field |
+
+**Commands and results**
+
+| Command | Result |
+|---|---|
+| `npx tsc --noEmit` | exit 0, 0 errors |
+| `tests/tenant-profile.test.ts` | 2 passed |
+| `tests/auth.test.ts` | 49 passed |
+| full Jest (`npx jest --silent`) | 922 passed / 0 failed / 43 skipped (59 suites) |
+| `npm run build` (production) | exit 0, 127/127 pages |
+
+**Not done in this slice — stated plainly**
+
+- No explicit "settings" page to edit the profile after setup (the wizard is the only surface;
+  it re-runs from /setup but there is no menu entry yet).
+- The `enabledModules` flag is not yet enforced (a disabled module's routes do not refuse) — the
+  profile stores the choice but the tenant-prisma/gate layer does not read it.
+
+---
+
 ## 2026-12-23 — Slice 20: registration lifecycle actions (addendum §5)
 
 **User journey.** A registrar records a dated lifecycle action on a registration — renewal,

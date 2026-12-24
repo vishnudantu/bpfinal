@@ -144,6 +144,12 @@ async function resolveSession(): Promise<ResolvedSession | null> {
   // A user whose tenant is missing or deactivated has no valid tenant membership.
   if (user.tenantId && !tenant?.isActive) return null
 
+  // Whether the tenant has completed first-run setup: a TenantProfile row exists. The platform
+  // administrator has no tenant, so this is only meaningful for a tenant session.
+  const setupComplete = user.tenantId
+    ? await prisma.tenantProfile.findUnique({ where: { tenantId: user.tenantId }, select: { tenantId: true } }).then((p) => p !== null)
+    : true
+
   const scope = deriveTenantScope({
     tenantId: user.tenantId,
     tenantActive: tenant?.isActive ?? false,
@@ -161,6 +167,7 @@ async function resolveSession(): Promise<ResolvedSession | null> {
     tenantBranding: tenant ? parseTenantBranding(tenant.branding) : null,
     roles: user.roles,
     permissions: user.permissions,
+    tenantSetupComplete: setupComplete,
   }
 
   // The session must be valid for the HOST this request was sent to, not only for the account:
