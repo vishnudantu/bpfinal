@@ -36,3 +36,14 @@ CREATE INDEX "AdminInvitation_email_idx" ON "AdminInvitation"("email");
 
 -- AddForeignKey
 ALTER TABLE "AdminInvitation" ADD CONSTRAINT "AdminInvitation_tenantId_fkey" FOREIGN KEY ("tenantId") REFERENCES "Tenant"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- -----------------------------------------------------------------------------
+-- MAIDAN OS admin invitations: isolation for the table added above.
+-- Same contract as 20261223010002_tenant_rls. It carries a tenantId but no user column, so
+-- only row-level security applies (no user-naming trigger).
+-- -----------------------------------------------------------------------------
+
+ALTER TABLE "AdminInvitation" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AdminInvitation" FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY "tenant_isolation" ON "AdminInvitation" USING ("tenantId" = current_setting('app.tenant_id', true) OR current_setting('app.is_platform', true) = 'true') WITH CHECK ("tenantId" = current_setting('app.tenant_id', true) OR current_setting('app.is_platform', true) = 'true');

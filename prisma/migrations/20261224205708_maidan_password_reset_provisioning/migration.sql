@@ -41,3 +41,19 @@ CREATE INDEX "ProvisioningJob_state_nextRunAt_idx" ON "ProvisioningJob"("state",
 
 -- AddForeignKey
 ALTER TABLE "PasswordResetToken" ADD CONSTRAINT "PasswordResetToken_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- -----------------------------------------------------------------------------
+-- MAIDAN OS password reset + provisioning: isolation for the tables added above.
+-- Same contract as 20261223010002_tenant_rls.
+--
+--   ProvisioningJob carries a tenantId but no user column: row-level security only.
+--   PasswordResetToken is an account-auth table (a user's own reset token, like SessionToken):
+--   it carries no tenantId and is deliberately NOT given a tenant policy — it is reached only
+--   through the account the token belongs to (lib/tenant-prisma 'user' scope) and the platform
+--   scope, never a tenant session.
+-- -----------------------------------------------------------------------------
+
+ALTER TABLE "ProvisioningJob" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ProvisioningJob" FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY "tenant_isolation" ON "ProvisioningJob" USING ("tenantId" = current_setting('app.tenant_id', true) OR current_setting('app.is_platform', true) = 'true') WITH CHECK ("tenantId" = current_setting('app.tenant_id', true) OR current_setting('app.is_platform', true) = 'true');
