@@ -14,6 +14,7 @@ export const GET = withApiHandler(async (request: NextRequest, session) => {
     where: seasonId ? { seasonId } : undefined,
     orderBy: { createdAt: 'desc' },
     take: 200,
+    include: { person: { select: { id: true, fullName: true } } },
   })
   return NextResponse.json({ success: true, nominations })
 })

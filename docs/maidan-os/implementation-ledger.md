@@ -47,6 +47,52 @@ mile, not a gate.
 
 ---
 
+## 2026-12-24 — Slice 22: module enforcement, settings page, and the four micro-items
+
+**User journey.** Three loose ends from the onboarding slice and the review/officials work are
+closed together. (1) A tenant that disabled a module now has that module's routes refuse: the API
+handler wrapper derives the module from the permission prefix and returns 403 when the tenant has
+not enabled it. (2) A tenant administrator can edit their profile after setup from an
+"Organisation settings" page, not only re-run the wizard. (3) The four micro-items — eligible
+alternative names on the review screen, cross-official same-role conflict on a fixture, response
+and closure notifications to the question raiser, and an appointment `endsOn` field — are in.
+
+**Paths changed**
+
+| Path | Change |
+|---|---|
+| `src/lib/module-gate.ts` | new — `MODULE_KEYS`, `moduleRequired(permission)`, `isModuleEnabled(session, module)` |
+| `src/lib/api-server.ts` | `WithApiHandlerOptions.module`; `withApiHandler` enforces a disabled module as 403; `withPermission` derives the module from the permission prefix |
+| `src/lib/auth-core.ts` | `SessionPayload` + `enabledModules?: string[]` |
+| `src/lib/auth-server.ts` | `getSession` reads the profile's `enabledModules` into the session |
+| `src/app/admin/tenant-settings/page.tsx` | new — edit profile (modules, season categories, time zone / financial year) |
+| `src/components/layout/sidebar.tsx` | + "Organisation settings" under System |
+| `src/app/api/selection/nominations/route.ts` | GET includes `person.fullName` |
+| `src/app/selection/review/page.tsx` | eligible alternative shows the person's name, not a truncated id |
+| `src/lib/officials.ts` | `appointOfficial` refuses two officials of the same role on one fixture |
+| `src/app/api/selection/review-questions/[id]/respond/route.ts` | response notifies the raiser via the outbox |
+| `src/app/api/selection/review-questions/[id]/close/route.ts` | closure notifies the raiser via the outbox |
+| `src/app/officials/page.tsx` | appoint dialog + `endsOn` (optional) field |
+| `tests/auth.test.ts` | expected session shape + `enabledModules: []` (2 tests) |
+
+**Commands and results**
+
+| Command | Result |
+|---|---|
+| `npx tsc --noEmit` | exit 0, 0 errors |
+| full Jest (`npx jest --silent`) | 922 passed / 0 failed / 43 skipped (59 suites) |
+| `npx next build` (production) | compiled successfully, exit 0 |
+
+**Not done in this slice — stated plainly**
+
+- No dedicated unit test for `module-gate` (the derivation is exercised only through the type
+  check and the existing session tests). The 4 skipped suites remain the opt-in real-DB
+  integration suites, skipped by design without `--db`.
+- The disabled-module 403 path is enforced in the API wrapper but not yet exercised by an
+  end-to-end request in the browser.
+
+---
+
 ## 2026-12-23 — Slice 20: registration lifecycle actions (addendum §5)
 
 **User journey.** A registrar records a dated lifecycle action on a registration — renewal,

@@ -100,6 +100,16 @@ export async function appointOfficial(tx: OfficialsTx, _session: Actor, input: u
   const overlaps = existing.some((appt) => appt.startsOn < newEnd && (appt.endsOn === null || appt.endsOn > data.startsOn))
   if (overlaps) throw new OfficialsError(409, 'This official already has an overlapping appointment')
 
+  // Refuse two officials holding the same role on the same fixture: a fixture can have only one
+  // on-field umpire, one referee, etc. The role must be named for this to apply.
+  if (data.fixtureId && data.role) {
+    const sameRole = await tx.officialAppointment.findFirst({
+      where: { fixtureId: data.fixtureId, role: data.role, officialId: { not: data.officialId } },
+      select: { id: true },
+    })
+    if (sameRole) throw new OfficialsError(409, 'This fixture already has an official in that role')
+  }
+
   return tx.officialAppointment.create({
     data: ownedByTenant({
       officialId: data.officialId,

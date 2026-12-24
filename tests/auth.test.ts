@@ -170,7 +170,7 @@ describe('revocable server-backed sessions', () => {
     await expect(getSession()).resolves.toEqual({
       userId: 'user-1', email: 'operator@example.test', fullName: 'Test Operator',
       roles: ['OPERATOR'], permissions: ['matches:read'],
-      tenantId: 'tenant-1', tenantBranding: null, tenantSetupComplete: true,
+      tenantId: 'tenant-1', tenantBranding: null, tenantSetupComplete: true, enabledModules: [],
     })
     expect(prismaMock.sessionToken.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { tokenHash: expect.any(String) } }))
     expect(prismaMock.user.findUnique).toHaveBeenCalledWith(expect.objectContaining({
@@ -401,7 +401,7 @@ describe('auth routes and safe redirects', () => {
       session: {
         userId: 'user-1', email: 'operator@example.test', fullName: 'Test Operator',
         roles: ['OPERATOR'], permissions: ['matches:read'],
-        tenantId: 'tenant-1', tenantBranding: null, tenantSetupComplete: true,
+        tenantId: 'tenant-1', tenantBranding: null, tenantSetupComplete: true, enabledModules: [],
       },
     })
     expect(JSON.stringify(body)).not.toContain('passwordHash')

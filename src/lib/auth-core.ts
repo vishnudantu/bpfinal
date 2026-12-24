@@ -62,6 +62,8 @@ export interface SessionPayload {
   permissions: string[]
   /** True once the tenant has completed first-run setup (a TenantProfile row exists). */
   tenantSetupComplete?: boolean
+  /** The modules the tenant enabled at setup. A module not listed here is hidden and its routes refuse. */
+  enabledModules?: string[]
 }
 
 // `Tenant.branding` is an untyped Json column, so stored JSON must be validated before it

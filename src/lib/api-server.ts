@@ -3,6 +3,7 @@ import * as authServer from './auth-server'
 import { hasPermission } from './auth-server'
 import type { SessionPayload } from './auth-server'
 import { runInSessionScope } from './tenant-context'
+import { isModuleEnabled, moduleRequired, type ModuleKey } from './module-gate'
 
 // Re-export core utilities for convenience
 export { ApiError, errorResponse, parseJsonBody, parseQueryParams } from './api-core'
@@ -39,6 +40,12 @@ export interface WithApiHandlerOptions {
   logger?: {
     error(message: string, error: unknown): void
   }
+  /**
+   * The module this handler belongs to. When the tenant has disabled that module (its
+   * `enabledModules` does not include it), the handler refuses 403. The platform administrator
+   * is never gated. Omit for routes that are not module-gated.
+   */
+  module?: ModuleKey
 }
 
 /**
@@ -84,6 +91,9 @@ export function withApiHandler<TContext = { params: Promise<Record<string, strin
         if (!session) {
           return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
         }
+        if (options.module && !isModuleEnabled(session, options.module)) {
+          return NextResponse.json({ success: false, error: 'This module is not enabled for this organisation' }, { status: 403 })
+        }
         return await handler(request, session, context)
       })
     } catch (error: unknown) {
@@ -96,11 +106,15 @@ export function withPermission<TContext = { params: Promise<Record<string, strin
   permission: string,
   handler: (request: NextRequest, session: SessionPayload, context?: TContext) => Promise<NextResponse>,
   sessionGetter?: SessionGetter,
+  module?: WithApiHandlerOptions['module'],
 ): (request: NextRequest, ...context: [TContext] | []) => Promise<NextResponse> {
+  // A module is derived from the permission prefix when not passed explicitly, so every
+  // permission-gated route is also module-gated by default.
+  const effectiveModule = module ?? moduleRequired(permission)
   return withApiHandler<TContext>(async (request, session, context) => {
     if (!hasPermission(session.permissions, permission)) {
       return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
     }
     return handler(request, session, context)
-  }, { getSession: sessionGetter })
+  }, { getSession: sessionGetter, module: effectiveModule ?? undefined })
 }

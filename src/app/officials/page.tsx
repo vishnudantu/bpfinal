@@ -61,7 +61,7 @@ export default function OfficialsPage() {
   const [formError, setFormError] = React.useState("")
   const [saving, setSaving] = React.useState(false)
   const [apptOpen, setApptOpen] = React.useState(false)
-  const [apptForm, setApptForm] = React.useState({ officialId: "", fixtureId: "", orgUnitId: "", role: "", startsOn: "" })
+  const [apptForm, setApptForm] = React.useState({ officialId: "", fixtureId: "", orgUnitId: "", role: "", startsOn: "", endsOn: "" })
   const [apptError, setApptError] = React.useState("")
   const [apptSaving, setApptSaving] = React.useState(false)
 
@@ -105,11 +105,11 @@ export default function OfficialsPage() {
     if (!apptForm.startsOn) { setApptError("Choose a start date"); return }
     setApptSaving(true)
     try {
-      const res = await fetch("/api/official-appointments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ officialId: apptForm.officialId, fixtureId: apptForm.fixtureId || undefined, orgUnitId: apptForm.orgUnitId || undefined, role: apptForm.role || undefined, startsOn: apptForm.startsOn }) })
+      const res = await fetch("/api/official-appointments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ officialId: apptForm.officialId, fixtureId: apptForm.fixtureId || undefined, orgUnitId: apptForm.orgUnitId || undefined, role: apptForm.role || undefined, startsOn: apptForm.startsOn, endsOn: apptForm.endsOn || undefined }) })
       const payload = await res.json().catch(() => null)
       if (!res.ok) throw new Error(payload?.error ?? "Unable to appoint official")
       setApptOpen(false)
-      setApptForm({ officialId: "", fixtureId: "", orgUnitId: "", role: "", startsOn: "" })
+      setApptForm({ officialId: "", fixtureId: "", orgUnitId: "", role: "", startsOn: "", endsOn: "" })
       setReloadKey((k) => k + 1)
     } catch (err) { setApptError(err instanceof Error ? err.message : "Unable to appoint official") } finally { setApptSaving(false) }
   }
@@ -256,6 +256,10 @@ export default function OfficialsPage() {
               <div className="space-y-2">
                 <Label>Starts on</Label>
                 <Input type="date" value={apptForm.startsOn} onChange={(e) => setApptForm({ ...apptForm, startsOn: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label>Ends on (optional)</Label>
+                <Input type="date" value={apptForm.endsOn} onChange={(e) => setApptForm({ ...apptForm, endsOn: e.target.value })} />
               </div>
             </div>
             {apptError && <p className="text-sm text-destructive">{apptError}</p>}

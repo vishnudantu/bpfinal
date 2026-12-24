@@ -107,6 +107,7 @@ const navigation: NavGroup[] = [
     items: [
       { title: "Integrations", href: "/admin/integrations", icon: Plug, permission: "settings:read" },
       { title: "System Settings", href: "/admin/settings", icon: Settings, permission: "settings:read" },
+      { title: "Organisation settings", href: "/admin/tenant-settings", icon: Building2, permission: "settings:read" },
       { title: "Import / Export", href: "/admin/import-export", icon: FolderOpen, permission: "requests:bulk_import" },
       { title: "Notifications", href: "/notifications", icon: Bell, permission: "notifications:read" },
     ],

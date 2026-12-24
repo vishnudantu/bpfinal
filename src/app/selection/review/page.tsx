@@ -58,7 +58,7 @@ export default function SquadReviewPage() {
   const [raiseForm, setRaiseForm] = React.useState({ personId: "", alternativePersonId: "", issue: "" })
   const [raiseError, setRaiseError] = React.useState("")
   const [raising, setRaising] = React.useState(false)
-  const [nominations, setNominations] = React.useState<Array<{ id: string; personId: string; status: string; district: string }>>([])
+  const [nominations, setNominations] = React.useState<Array<{ id: string; personId: string; status: string; district: string; person: { fullName: string } }>>([])
   const [drillFor, setDrillFor] = React.useState<SquadMember | null>(null)
   const [drillScorecards, setDrillScorecards] = React.useState<Array<Record<string, unknown>>>([])
   const [drillLoading, setDrillLoading] = React.useState(false)
@@ -276,7 +276,7 @@ export default function SquadReviewPage() {
               {eligibleAlternatives.slice(0, 20).map((n) => (
                 <li key={n.id} className="flex items-center justify-between gap-4 p-4">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{n.personId.slice(0, 12)}</p>
+                    <p className="truncate text-sm font-medium">{n.person?.fullName ?? n.personId.slice(0, 12)}</p>
                     <p className="truncate text-xs text-muted-foreground">District: {n.district}</p>
                   </div>
                   <Badge variant={n.status === "ELIGIBLE" ? "success" : n.status === "INELIGIBLE" ? "destructive" : "secondary"}>{n.status}</Badge>
