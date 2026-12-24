@@ -10,6 +10,7 @@
  *   and User (an identity table that is tenant-scoped for reads in lib/tenant-prisma).
  */
 export const TENANT_OWNED_MODELS = [
+  'AcademyCohort',
   'AdminInvitation',
   'Affiliation',
   'Allocation',
@@ -22,7 +23,10 @@ export const TENANT_OWNED_MODELS = [
   'AuditEvent',
   'BattingLine',
   'BowlingLine',
+  'CohortMember',
   'Competition',
+  'DevelopmentPlan',
+  'DevelopmentReview',
   'DistributionBatch',
   'Document',
   'DocumentVersion',
@@ -38,6 +42,7 @@ export const TENANT_OWNED_MODELS = [
   'Match',
   'MatchSession',
   'Membership',
+  'NetSession',
   'Nomination',
   'NotificationLog',
   'NotificationTemplate',
@@ -72,6 +77,8 @@ export const TENANT_OWNED_MODELS = [
   'Scorecard',
   'Season',
   'Selection',
+  'SessionAttendance',
+  'SkillBaseline',
   'Squad',
   'SquadHandover',
   'SquadMember',

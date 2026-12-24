@@ -7,6 +7,87 @@ Status words match `requirement-traceability.md`.
 
 ---
 
+## 2026-12-25 — Slice 25: RLS fix on onboarding migrations
+
+The two SaaS-owner migrations (`AdminInvitation`, `ProvisioningJob`) were applied to the
+disposable DB without the tenant-isolation row-level security layer. The migration files
+have now been corrected (RLS appended) and the delta applied directly to the DB.
+
+**Paths changed**
+
+| Path | Change |
+|---|---|
+| `prisma/migrations/20261224193834_maidan_admin_invitations/migration.sql` | +RLS: `AdminInvitation` ENABLE/FORCE + `tenant_isolation` policy |
+| `prisma/migrations/20261224205708_maidan_password_reset_provisioning/migration.sql` | +RLS: `ProvisioningJob` only (PasswordResetToken is account-auth, no tenantId) |
+
+**Commands and results**
+
+| Command | Result |
+|---|---|
+| psql: ALTER TABLE + CREATE POLICY on AdminInvitation + ProvisioningJob | both ALTER TABLE + CREATE POLICY succeeded |
+| psql: verify relrowsecurity | AdminInvitation=t, ProvisioningJob=t, PasswordResetToken=f (correct) |
+| psql: count RLS tables | 76 enforced |
+| `npx tsc --noEmit` | exit 0 |
+| DB suites (admin-invitation, password-policy, tenant-scope-callers) | all green |
+
+**Committed** as `6611908 fix(maidan-os): enforce RLS on admin invitation and provisioning tables`, pushed to `origin/maidan-os-programme`.
+
+---
+
+## 2026-12-25 — Slice 26: Academies and development (Release 3 — season administration)
+
+**User journey.** A head coach creates an academy cohort in a season, adds players as active
+members, schedules net sessions with a named coach, records attendance, captures skills
+baselines (re-baselined as new rows, never edited), creates per-player development plans with
+goals and review dates, and records dated reviews with a disposition. A release or progression
+is recorded with its reason and preserves the membership history.
+
+**Paths changed**
+
+| Path | Change |
+|---|---|
+| `prisma/schema.prisma` | +7 models: `AcademyCohort`, `CohortMember`, `NetSession`, `SessionAttendance`, `SkillBaseline`, `DevelopmentPlan`, `DevelopmentReview` |
+| `prisma/migrations/20261224210000_maidan_academies_development/` | new, applied to disposable DB (RLS + 3 user-naming triggers) |
+| `src/lib/tenant-models.ts` | regenerated (76 → 83 models) |
+| `src/lib/academies.ts` | new — createCohort, addCohortMember, endCohortMembership, scheduleNetSession, recordAttendance, recordBaseline, createDevelopmentPlan, recordReview |
+| `src/app/api/academies/cohorts/route.ts` | new — GET + POST |
+| `src/app/api/academies/members/route.ts` | new — GET + POST |
+| `src/app/api/academies/members/end/route.ts` | new — POST |
+| `src/app/api/academies/sessions/route.ts` | new — GET + POST |
+| `src/app/api/academies/attendance/route.ts` | new — POST |
+| `src/app/api/academies/baselines/route.ts` | new — POST |
+| `src/app/api/academies/plans/route.ts` | new — GET + POST |
+| `src/app/api/academies/reviews/route.ts` | new — POST |
+| `src/app/academies/page.tsx` | new — cohort list + create + add member dialogs |
+| `src/components/layout/sidebar.tsx` | + "Academies & development" under Cricket |
+| `tests/academies.test.ts` | new — 13 tests against the real tenant extension |
+
+**Commands and results**
+
+| Command | Result |
+|---|---|
+| `prisma validate` | valid |
+| `prisma migrate deploy` (pinned, disposable DB) | 20 migrations applied, exit 0 |
+| `prisma generate` | exit 0 |
+| `node scripts/generate-tenant-models.cjs` | 83 tenant-owned models |
+| psql: verify RLS on 7 new tables | all 7 enforced |
+| `npx tsc --noEmit` | exit 0, 0 errors |
+| `tests/academies.test.ts` | 13 passed / 0 failed |
+| full Jest (`npx jest --runInBand --silent`) | 940 passed / 0 failed / 43 skipped (62 suites) |
+| `npm run build` | exit 0, 145/145 pages, all 9 academies routes compiled |
+
+**Not done in this slice — stated plainly**
+
+- No net-session UI (service + API exist; the page shows cohorts and members but not sessions or
+  attendance).
+- No development plan or review UI yet (service + API exist; the page creates cohorts and adds
+  members but does not render plans, baselines or reviews).
+- No cross-season player tracking (F4) — the pathway view (Slice 17) covers some of this but not
+  academy-to-first-team progression.
+- Scholarship management is modelled (`DevelopmentPlan.scholarship` JSON) but has no capture UI.
+
+---
+
 ## 2026-12-24 — Slice 24: platform-first landing and premium auth experience
 
 The public landing was reframed from "a ticketing tool" to the whole platform: Behindplay is the

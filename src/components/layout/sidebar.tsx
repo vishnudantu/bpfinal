@@ -10,6 +10,7 @@ import {
   BarChart3, ClipboardList, FolderOpen, Bell, UserCog, Database, ChevronLeft, ChevronRight,
   Building2, GitBranch, Scale, Plug, Layers3, IndianRupee, QrCode, ChevronDown, UserPlus,
   UserRound, CalendarRange, ScrollText, Trophy, Briefcase, ShieldCheck, ContactRound, Link2, ArrowLeftRight, MapPin, Route, History,
+  GraduationCap,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useSession } from "@/hooks/use-session"
@@ -66,6 +67,7 @@ const navigation: NavGroup[] = [
       { title: "Club workspace", href: "/monitoring/clubs", icon: Building2, permission: "org:read" },
       { title: "Pathway", href: "/monitoring/pathway", icon: Route, permission: "person:read" },
       { title: "Officials & coaches", href: "/officials", icon: UserCog, permission: "person:read" },
+      { title: "Academies & development", href: "/academies", icon: GraduationCap, permission: "person:read" },
     ],
   },
   {

@@ -112,6 +112,13 @@ model Tenant {
   officialRows           Official[]   @relation("OfficialTenant")
   officialAppointmentRows OfficialAppointment[]   @relation("OfficialAppointmentTenant")
   registrationActionRows RegistrationAction[]   @relation("RegistrationActionTenant")
+  academyCohortRows      AcademyCohort[]   @relation("AcademyCohortTenant")
+  cohortMemberRows       CohortMember[]    @relation("CohortMemberTenant")
+  netSessionRows         NetSession[]      @relation("NetSessionTenant")
+  sessionAttendanceRows  SessionAttendance[] @relation("SessionAttendanceTenant")
+  skillBaselineRows      SkillBaseline[]   @relation("SkillBaselineTenant")
+  developmentPlanRows    DevelopmentPlan[] @relation("DevelopmentPlanTenant")
+  developmentReviewRows  DevelopmentReview[] @relation("DevelopmentReviewTenant")
 }
 
 /// A pending administrator invitation for a tenant. Stores only a hash of the single-use token.
@@ -327,6 +334,7 @@ model OrgUnit {
   outgoingTransfers   PlayerTransfer[] @relation("TransferFromUnit")
   incomingTransfers   PlayerTransfer[] @relation("TransferToUnit")
   officialAppointments OfficialAppointment[] @relation("OfficialAppointmentOrgUnit")
+  academyCohorts       AcademyCohort[]   @relation("AcademyCohortOrgUnit")
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
   tenant        Tenant     @relation("OrgUnitTenant", fields: [tenantId], references: [id], onDelete: Restrict)
@@ -608,6 +616,9 @@ model User {
   registrationActions   RegistrationAction[] @relation("RegistrationActionActor")
   registrationEligibilityDecided RegistrationEligibility[] @relation("RegistrationEligibilityBy")
   passwordResetTokens PasswordResetToken[]
+  skillBaselines        SkillBaseline[]     @relation("SkillBaselineRecorder")
+  developmentPlans      DevelopmentPlan[]   @relation("DevelopmentPlanCreator")
+  developmentReviews    DevelopmentReview[] @relation("DevelopmentReviewReviewer")
 
   @@index([email])
   @@index([mobileNumber])
@@ -1869,6 +1880,10 @@ model Person {
   fieldingLines    FieldingLine[]
   reviewQuestions  ReviewQuestion[] @relation("ReviewQuestionPerson")
   reviewAlternatives ReviewQuestion[] @relation("ReviewQuestionAlternative")
+  cohortMembers    CohortMember[]
+  attendance       SessionAttendance[]
+  skillBaselines   SkillBaseline[]
+  developmentPlans DevelopmentPlan[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
   tenant           Tenant       @relation("PersonTenant", fields: [tenantId], references: [id], onDelete: Restrict)
@@ -1924,6 +1939,7 @@ model Season {
   squads           Squad[]
   editions         Edition[]
   registrations    PlayerRegistration[]
+  cohorts          AcademyCohort[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
   tenant           Tenant   @relation("SeasonTenant", fields: [tenantId], references: [id], onDelete: Restrict)
@@ -2634,6 +2650,8 @@ model Official {
 
   person       Person    @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
   appointments OfficialAppointment[]
+  coachedCohorts AcademyCohort[] @relation("CohortHeadCoach")
+  netSessions NetSession[] @relation("NetSessionCoach")
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
   tenant       Tenant    @relation("OfficialTenant", fields: [tenantId], references: [id], onDelete: Restrict)
@@ -2696,5 +2714,196 @@ model RegistrationAction {
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
   tenant       Tenant             @relation("RegistrationActionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  @@unique([tenantId, id])
+}
+
+// ============================================
+// ACADEMIES AND DEVELOPMENT (Release 3 — season administration)
+// ============================================
+
+/// A development cohort of an academy (an OrgUnit of kind ACADEMY) in one season. A cohort has a
+/// head coach, a roster of players, scheduled net sessions and a per-player development plan.
+model AcademyCohort {
+  id           String   @id @default(cuid())
+  code         String
+  name         String
+  /// The academy (OrgUnit kind ACADEMY) the cohort belongs to.
+  orgUnitId    String?
+  seasonId     String
+  /// The head coach for this cohort (an Official of kind COACH, or a user who is the coach).
+  headCoachId  String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  tenantId     String
+
+  @@unique([tenantId, code])
+  @@index([tenantId, seasonId])
+  @@index([tenantId, orgUnitId])
+
+  orgUnit      OrgUnit?         @relation("AcademyCohortOrgUnit", fields: [tenantId, orgUnitId], references: [tenantId, id], onDelete: SetNull)
+  season       Season           @relation(fields: [tenantId, seasonId], references: [tenantId, id], onDelete: Restrict)
+  headCoach    Official?        @relation("CohortHeadCoach", fields: [tenantId, headCoachId], references: [tenantId, id], onDelete: SetNull)
+  members      CohortMember[]
+  netSessions  NetSession[]
+  plans        DevelopmentPlan[]
+  baselines    SkillBaseline[]
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant       Tenant           @relation("AcademyCohortTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  @@unique([tenantId, id])
+}
+
+/// A player's membership of an academy cohort. An ended membership keeps its reason (progression
+/// or release); a member is never silently dropped from the cohort's history.
+model CohortMember {
+  id           String   @id @default(cuid())
+  cohortId     String
+  personId     String
+  /// ACTIVE | PROGRESSED | RELEASED
+  status       String   @default("ACTIVE")
+  joinedOn     DateTime @default(now())
+  /// The reason for progression or release, required when the membership ends.
+  releaseReason String?
+  endedOn      DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  tenantId     String
+
+  @@unique([tenantId, cohortId, personId])
+  @@index([tenantId, personId])
+
+  cohort       AcademyCohort @relation(fields: [tenantId, cohortId], references: [tenantId, id], onDelete: Cascade)
+  person       Person        @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Restrict)
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant       Tenant        @relation("CohortMemberTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  @@unique([tenantId, id])
+}
+
+/// A scheduled net (practice) session for an academy cohort, with the coach available to take it.
+/// Availability is recorded against the Official; a session names its coach so a head coach can
+/// see who is available and no session is left without a named coach.
+model NetSession {
+  id           String   @id @default(cuid())
+  cohortId     String
+  coachId      String
+  title        String?
+  scheduledOn  DateTime
+  venue        String?
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  tenantId     String
+
+  @@index([tenantId, cohortId, scheduledOn])
+  @@index([tenantId, coachId])
+
+  cohort       AcademyCohort @relation(fields: [tenantId, cohortId], references: [tenantId, id], onDelete: Cascade)
+  coach        Official      @relation("NetSessionCoach", fields: [tenantId, coachId], references: [tenantId, id], onDelete: Restrict)
+  attendance   SessionAttendance[]
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant       Tenant        @relation("NetSessionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  @@unique([tenantId, id])
+}
+
+/// One member's attendance at one net session. A member who was not marked is not assumed present.
+model SessionAttendance {
+  id           String   @id @default(cuid())
+  sessionId    String
+  personId     String
+  /// PRESENT | ABSENT | EXCUSED
+  status       String   @default("PRESENT")
+  notes        String?
+  createdAt    DateTime @default(now())
+  tenantId     String
+
+  @@unique([tenantId, sessionId, personId])
+  @@index([tenantId, personId])
+
+  session      NetSession    @relation(fields: [tenantId, sessionId], references: [tenantId, id], onDelete: Cascade)
+  person       Person        @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Restrict)
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant       Tenant        @relation("SessionAttendanceTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  @@unique([tenantId, id])
+}
+
+/// A player's skills baseline within a cohort, recorded once and then re-baselined as a NEW row
+/// (never edited), so progress is measured against the player's own earlier state.
+model SkillBaseline {
+  id           String   @id @default(cuid())
+  cohortId     String
+  personId     String
+  /// Structured, role-specific scores and notes; missing keys are unknown, not zero.
+  baseline     Json?
+  recordedById String
+  recordedOn   DateTime @default(now())
+  createdAt    DateTime @default(now())
+  tenantId     String
+
+  @@index([tenantId, cohortId, personId, recordedOn])
+
+  cohort       AcademyCohort @relation(fields: [tenantId, cohortId], references: [tenantId, id], onDelete: Cascade)
+  person       Person        @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Restrict)
+  recorder     User          @relation("SkillBaselineRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant       Tenant        @relation("SkillBaselineTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  @@unique([tenantId, id])
+}
+
+/// A per-player development plan for a cohort: goals, target date and scholarship, revised as NEW
+/// rows so the plan's history is reproducible.
+model DevelopmentPlan {
+  id           String   @id @default(cuid())
+  cohortId     String
+  personId     String
+  goals        Json?
+  /// The date the player and coach review progress.
+  reviewDate   DateTime?
+  /// Whether a scholarship is attached and its value, as structured data.
+  scholarship  Json?
+  createdById  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  tenantId     String
+
+  @@index([tenantId, cohortId, personId])
+
+  cohort       AcademyCohort @relation(fields: [tenantId, cohortId], references: [tenantId, id], onDelete: Cascade)
+  person       Person        @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Restrict)
+  creator      User          @relation("DevelopmentPlanCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  reviews      DevelopmentReview[]
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant       Tenant        @relation("DevelopmentPlanTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  @@unique([tenantId, id])
+}
+
+/// A dated review of a development plan, recording progress against the player's own goals and a
+/// disposition (on-track, progress, release, no-change). A release is recorded here with its
+/// reason, keeping the cohort membership and the plan history intact.
+model DevelopmentReview {
+  id           String   @id @default(cuid())
+  planId       String
+  reviewedById String
+  /// ON_TRACK | PROGRESSED | RELEASED | NO_CHANGE
+  disposition  String
+  /// Structured progress notes; missing keys are unknown, not zero.
+  progress     Json?
+  reason       String?
+  reviewedOn   DateTime @default(now())
+  createdAt    DateTime @default(now())
+  tenantId     String
+
+  @@index([tenantId, planId, reviewedOn])
+
+  plan         DevelopmentPlan @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Cascade)
+  reviewer     User            @relation("DevelopmentReviewReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant       Tenant          @relation("DevelopmentReviewTenant", fields: [tenantId], references: [id], onDelete: Restrict)
   @@unique([tenantId, id])
 }
