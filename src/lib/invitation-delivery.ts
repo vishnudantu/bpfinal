@@ -1,5 +1,7 @@
 import { prisma } from './prisma'
 import { notificationService } from './notifications'
+import { renderEmail } from './email-template'
+import { BRAND_DOMAIN, BRAND_NAME } from './brand'
 
 /**
  * Invitation email delivery (Module 1, "invitation delivery and activation status").
@@ -35,17 +37,35 @@ export async function deliverInvitation(invitationId: string, token: string, app
   delivered: boolean
   deliveryStatus: 'DELIVERED' | 'PENDING' | 'SKIPPED'
 }> {
-  const invitation = await prisma.adminInvitation.findUnique({ where: { id: invitationId }, select: { id: true, email: true, fullName: true, tenantId: true } })
+  const invitation = await prisma.adminInvitation.findUnique({ where: { id: invitationId }, select: { id: true, email: true, fullName: true, tenantId: true, tenant: { select: { name: true, slug: true } } } })
   if (!invitation) throw new Error('Invitation not found')
 
   const link = `${appUrl.replace(/\/+$/, '')}/invite?token=${encodeURIComponent(token)}`
-  const subject = 'Your invitation to the Behindplay workspace'
-  const html = `<p>Hi ${invitation.fullName},</p><p>You have been invited to administer an association workspace.</p><p><a href="${link}">Accept the invitation</a> — it expires in 24 hours.</p>`
+  // A tenant subdomain is where this person will actually work, so the email names it: an
+  // invitation that only says "accept" leaves them with nowhere to go afterwards. Every field is
+  // optional here — if the workspace row is missing the email still goes out, naming the app URL
+  // instead of a subdomain that cannot be resolved.
+  const workspace = invitation.tenant?.name ?? 'your association'
+  const workspaceSlug = invitation.tenant?.slug
+  const workspaceUrl = workspaceSlug ? `https://${workspaceSlug}.${BRAND_DOMAIN}` : appUrl.replace(/\/+$/, '')
+  const subject = `You're invited to ${workspace} on ${BRAND_NAME}`
+  const { html, text } = renderEmail(
+    {
+      heading: `You're invited to ${workspace}`,
+      intro: `Hi ${invitation.fullName}, you have been invited to administer the ${workspace} workspace on ${BRAND_NAME}.`,
+      paragraphs: [
+        `Once you are in, your workspace lives at ${workspaceUrl} — sign in there from now on. Everything your team submits, from membership and fixtures to approvals and allocations, is administered from one place.`,
+      ],
+      action: { label: 'Accept the invitation', href: link },
+      footnote: 'This invitation expires in 24 hours and can be used once. If you were not expecting it, you can ignore this email and nothing will be created.',
+    },
+    appUrl,
+  )
 
   let delivered = false
   let deliveryStatus: 'DELIVERED' | 'PENDING' | 'SKIPPED' = 'PENDING'
   if (emailDeliveryConfigured()) {
-    const ok = await notificationService.sendEmail({ to: invitation.email, subject, html })
+    const ok = await notificationService.sendEmail({ to: invitation.email, subject, html, text })
     if (ok) {
       delivered = true
       deliveryStatus = 'DELIVERED'

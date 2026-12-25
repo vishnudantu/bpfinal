@@ -6,6 +6,8 @@ import { errorResponse } from '@/lib/api-server'
 import { recordAudit } from '@/lib/audit'
 import { runWithTenantScope } from '@/lib/tenant-context'
 import { issueResetToken } from '@/lib/password-reset'
+import { renderEmail } from '@/lib/email-template'
+import { BRAND_NAME } from '@/lib/brand'
 import { notificationService } from '@/lib/notifications'
 import { passwordRateLimiter } from '@/lib/auth-security'
 
@@ -79,12 +81,20 @@ async function beginReset(email: string): Promise<NextResponse> {
     // reported as such. The token is placed in the link once, and never logged.
     const configured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD && process.env.SMTP_FROM)
     if (configured) {
-      const link = `${process.env.APP_URL ?? 'https://app.behindplay.com'}/reset-password?token=${issued.token}`
-      delivered = await notificationService.sendEmail({
-        to: email,
-        subject: 'Reset your password',
-        html: `<p>Use <a href="${link}">this link</a> to reset your password. It expires in an hour and can be used once.</p>`,
-      })
+      const appUrl = process.env.APP_URL ?? 'https://app.behindplay.com'
+      const { html, text } = renderEmail(
+        {
+          heading: 'Reset your password',
+          intro: `Someone requested a password reset for your ${BRAND_NAME} account.`,
+          paragraphs: [
+            'Choose a new password using the button below. For your security, confirming the reset signs out every other device that is signed in to this account.',
+          ],
+          action: { label: 'Choose a new password', href: `${appUrl.replace(/\/+$/, '')}/reset-password?token=${issued.token}` },
+          footnote: 'The link expires in one hour and works once. If you did not request this, nothing happens — your password stays as it is.',
+        },
+        appUrl,
+      )
+      delivered = await notificationService.sendEmail({ to: email, subject: `Reset your ${BRAND_NAME} password`, html, text })
     }
     if (delivered) passwordRateLimiter.succeed(key)
     reset = true

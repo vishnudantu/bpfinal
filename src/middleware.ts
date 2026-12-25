@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { safeCallbackPath, SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth-core'
+import { parseTrustedHosts, resolveTenantHost } from '@/lib/tenant-host'
 
 // Middleware runs in the Edge runtime, where Prisma Client and `next/headers`
 // are unavailable. It only verifies the signed session token; the database-backed
@@ -25,6 +26,8 @@ function isPublicPage(pathname: string): boolean {
 
 export async function middleware(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl
+  // Pure host classification: no database, no Prisma, so it is safe in the Edge runtime.
+  const host = resolveTenantHost(request.headers.get('host'), { hosts: parseTrustedHosts(process.env.TRUSTED_HOSTS) })
   // Older invitations included an ID. Redemption still requires a valid single-use token.
   if (/^\/invite\/[a-zA-Z0-9_-]+\/?$/.test(pathname)) {
     const target = request.nextUrl.clone()
@@ -41,6 +44,18 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
     return response
   }
   if (pathname.startsWith('/api/') || isPublicPage(pathname)) {
+    // A tenant host is a workspace address, not a storefront. `/` and `/landing` are public so the
+    // marketing page can be served on the platform domain, but a visitor who reached
+    // `{tenant}.behindplay.com` was sent there to sign in, so they get the sign-in page.
+    if (host.kind === 'tenant' && (pathname === '/' || pathname === '/landing')) {
+      const target = request.nextUrl.clone()
+      target.pathname = '/login'
+      target.search = ''
+      const response = NextResponse.redirect(target, 307)
+      response.headers.set('Cache-Control', 'no-store')
+      response.headers.set('Referrer-Policy', 'no-referrer')
+      return response
+    }
     return NextResponse.next()
   }
 
