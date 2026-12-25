@@ -1,0 +1,104 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+import { prisma } from '@/lib/prisma'
+
+/**
+ * Caddy on-demand TLS "ask" endpoint.
+ *
+ * Caddy calls this before it will obtain an ACME certificate for any name served by a site that
+ * opts in with `tls { on_demand }`. Per `modules/caddytls/ondemand.go`, Caddy runs the configured
+ * `on_demand_tls { ask <url> }` string through its replacer — which errors on placeholders it does
+ * not know — then sets `?domain=<name>` on the URL and issues a plain GET. Two consequences shape
+ * this file and the Caddyfile that calls it:
+ *
+ *   - the ask URL is a fixed path with no placeholders. `{domain}` is not a Caddy placeholder, and
+ *     an unknown one fails the whole Caddyfile, taking every site down with it;
+ *   - the requested name arrives in the `domain` query parameter, never in the path.
+ *
+ * A 2xx allows issuance; any other status cancels it and errors the TLS handshake. Caddy expects
+ * the answer in milliseconds, so this is a single indexed read and nothing else.
+ */
+
+const NO_STORE = { 'Cache-Control': 'no-store' } as const
+
+// Names the platform itself serves. The wildcard tenant site must never obtain a certificate for
+// these, so they are refused here even if a site block is misconfigured to route them to it.
+const RESERVED_SUBDOMAINS = new Set([
+  'www',
+  'api',
+  'app',
+  'admin',
+  'platform',
+  'staging',
+  'status',
+  'mail',
+  'smtp',
+  'ftp',
+  'db',
+  'database',
+  'cdn',
+  'static',
+  'assets',
+  'img',
+  'images',
+  'docs',
+  'blog',
+  'help',
+  'support',
+])
+
+const MAX_DOMAIN_LENGTH = 253
+
+// A single DNS label: letters, digits, and interior hyphens. Rejecting anything else at the
+// boundary keeps the lookup to the exact shape a tenant slug can take.
+const DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+
+const askQuerySchema = z.object({
+  domain: z.string().trim().min(1).max(MAX_DOMAIN_LENGTH),
+})
+
+function deny(reason: string, status: number): NextResponse {
+  return NextResponse.json({ ok: false, reason }, { status, headers: NO_STORE })
+}
+
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const requested = request.nextUrl.searchParams.get('domain') ?? ''
+  const parsed = askQuerySchema.safeParse({ domain: requested })
+  if (!parsed.success) {
+    return deny('missing_domain', 400)
+  }
+
+  const domain = parsed.data.domain.toLowerCase()
+  const platformDomain = (process.env.PLATFORM_DOMAIN ?? 'behindplay.com').toLowerCase()
+  const suffix = `.${platformDomain}`
+
+  // The apex itself is not a tenant, and neither is anything outside the platform domain.
+  if (!domain.endsWith(suffix)) {
+    return deny('not_tenant_label', 403)
+  }
+
+  const label = domain.slice(0, -suffix.length)
+  if (!DNS_LABEL.test(label)) {
+    return deny('invalid_label', 403)
+  }
+  if (RESERVED_SUBDOMAINS.has(label)) {
+    return deny('reserved_label', 403)
+  }
+
+  try {
+    const tenant = await prisma.tenant.findFirst({
+      where: { slug: label },
+      select: { id: true, isActive: true },
+    })
+
+    // Fail closed: an absent, inactive, or unresolvable tenant is a refusal, never an issuance.
+    if (!tenant || !tenant.isActive) {
+      return deny('tenant_not_active', 404)
+    }
+
+    return NextResponse.json({ ok: true }, { headers: NO_STORE })
+  } catch (error) {
+    console.error('TLS ask lookup failed', error)
+    return deny('lookup_failed', 503)
+  }
+}

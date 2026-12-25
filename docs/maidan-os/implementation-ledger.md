@@ -139,9 +139,11 @@ Completed the platform-owner capability set and wired outbound email to Brevo �
   common-password block, a strength score. Applied by every password write.
 - **Reserved hostnames** — reserved-slug guard in `src/lib/platform-onboarding.ts` +
   `GET /api/platform/slug-availability`.
-- **Caddy on-demand TLS** — `infrastructure/contabo/tenant-on-demand.caddy` + the restricted
-  `GET /api/platform/tls-ask/{host}`: answers 200 only when `CADDY_ASK_TOKEN` matches AND the label
-  maps to a real, active tenant, so a certificate can never issue for a name the platform does not own.
+- **Caddy on-demand TLS** — `deploy/tenant-on-demand.caddy` + `GET /api/platform/tls-ask?domain=…`:
+  answers 200 only when the label maps to a real, active tenant under the platform domain, so a
+  certificate can never issue for a name the platform does not own. Caddy sets `?domain=` on a fixed
+  ask URL — it substitutes no other placeholder, and an unknown one fails the whole Caddyfile — so
+  the endpoint takes the name from the query string, not the path. See `docs/TENANT_TLS_SETUP.md`.
 - **Provisioning state machine** — `ProvisioningJob`
   (INVITATION_PENDING → SENT → HTTPS_PENDING → WORKSPACE_READY → ACTIVE) with bounded exponential
   backoff (max 5), `startProvisioning` / `advanceJob` / `failJob`, a background runner

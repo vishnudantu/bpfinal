@@ -1,26 +1,43 @@
-# Behindplay on-demand TLS for tenant subdomains
+# Behindplay on-demand TLS for tenant subdomains ({tenant}.behindplay.com)
 #
-# NOTE: The on_demand_tls ask endpoint must be configured in the main /etc/caddy/Caddyfile
-# global options block, not in this imported file. Add this line inside the { } block:
+# Caddy obtains an ACME certificate for a tenant's host only when that host is first requested,
+# and only after the application's ask endpoint confirms the tenant exists and is active. A
+# certificate can therefore never issue for a name the platform does not own.
 #
-#   on_demand_tls {
-#       ask http://127.0.0.1:3000/api/platform/tls-ask/{domain}
+# The ask endpoint is a GLOBAL option, not a subdirective of tls — `ask` inside this block is a
+# parse error. It belongs in the global options block at the top of /etc/caddy/Caddyfile:
+#
+#   {
+#       on_demand_tls {
+#           ask http://127.0.0.1:3002/api/platform/tls-ask
+#       }
 #   }
 #
-# This file handles {tenant}.behindplay.com with automatic HTTPS via Let's Encrypt.
-# The ask endpoint validates that the tenant exists and is active before Caddy issues a certificate.
+# That URL is a fixed path with NO placeholders. Caddy runs it through its replacer, which rejects
+# unknown placeholders and fails the entire Caddyfile when it meets one — `{domain}` is not a Caddy
+# placeholder, and using it takes down every site on the host, not just this one. Caddy then sets
+# `?domain=<name>` on the URL itself and issues a GET; a non-2xx response cancels issuance for that
+# name only.
+#
+# `reverse_proxy` targets the Compose-published application port on loopback. enable-tenant-tls.sh
+# reads the port from the live Caddy config rather than trusting a hardcoded value.
 
 *.behindplay.com {
 	tls {
 		on_demand
 	}
 
-	reverse_proxy 127.0.0.1:3002
+	reverse_proxy 127.0.0.1:3002 {
+		header_up -X-Forwarded-Host
+		header_up X-Forwarded-Proto {scheme}
+	}
 
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "SAMEORIGIN"
+		# The application sets its own Content-Security-Policy and friends.
+		-Server
 	}
 
 	encode gzip
