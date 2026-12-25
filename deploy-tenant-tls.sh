@@ -10,7 +10,7 @@
 
 set -euo pipefail
 
-IMAGE_TAG="dd03e3e"
+IMAGE_TAG="7995e5f"
 NEW_IMAGE="behindplay-app:${IMAGE_TAG}"
 TARBALL="/tmp/behindplay-app-${IMAGE_TAG}.tar.gz"
 
@@ -98,7 +98,16 @@ CANDIDATES="$(grep -hoE 'reverse_proxy[[:space:]]+127\.0\.0\.1:[0-9]+' \
 for candidate in ${CANDIDATES}; do
   body="$(curl -s -m 5 "http://127.0.0.1:${candidate}${ASK_PATH}?domain=${PROBE_DOMAIN}" || true)"
   case "${body}" in
-    *'"reason"'*) APP_PORT="${candidate}"; log "   127.0.0.1:${candidate} -> ${body}"; break ;;
+    # The endpoint answered, but its lookup threw. It is reachable and useless: it refuses
+    # every tenant, so no certificate would ever issue. This is the failure that reached
+    # production, and it carries a "reason" key too — it must not pass on the shape alone.
+    *'"reason":"lookup_failed"'*)
+      docker logs --tail 40 "${APP_CONTAINER}" 2>&1 | grep -m 3 -A 4 "TLS ask lookup failed" || true
+      restore_previous
+      die "the endpoint is reachable but its lookup faults: ${body}"
+      ;;
+    *'"reason"'*)
+      APP_PORT="${candidate}"; log "   127.0.0.1:${candidate} -> ${body}"; break ;;
   esac
 done
 
