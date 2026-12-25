@@ -308,13 +308,17 @@ image if anything fails.
 
 Stated plainly rather than left to be discovered:
 
-1. **The sidebar is unconsolidated.** Seven groups, roughly 45 items, with "Cricket" holding 18.
-   The agreed design — six groups with tabs inside pages — is chosen but not yet implemented.
-2. **Players are not yet a separate module.** `Person` is one registry; players are only
-   distinguishable by the records attached to them.
-3. **The People register is incomplete.** `PersonMembership` (apex and district members) and the
-   `STAFF` official kind exist in schema, service and tests, but the **API routes and UI are not
-   built yet** — `/api/memberships` does not exist.
+1. **The sidebar is consolidated to six groups, but the in-page tabs are not built.** The
+   navigation now groups into Workspace / Players / People / Ticketing / Administration / Platform,
+   and every entry carries a `tabGroup` — but no hub page renders those clusters as tabs yet. The
+   groups are shorter; the pages are unchanged.
+2. **Players are reachable but not a separate module.** `/selection/people` is the player registry
+   and `/people` links to it. The two are not yet distinct modules in the sense of separate routes,
+   permissions and setup.
+3. **The People register is new and thin at the edges.** `PersonMembership`, `/api/memberships`,
+   `/api/memberships/[id]/end` and `/people` exist with 16 service tests. What is missing: the add
+   form takes a person ID and a unit ID as free text rather than a searchable picker, there is no
+   "end term" action in the UI (the endpoint exists), and there are no API-level tests.
 4. **Login host resolution depends on correct `TRUSTED_HOSTS`.** There is no startup check that
    warns when a tenant host is not covered.
 5. **Roughly 126 modules in the MAIDAN traceability document are still `NOT_STARTED`.** The
