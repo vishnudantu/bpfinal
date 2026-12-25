@@ -2,10 +2,16 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { Building2, UserPlus } from "lucide-react"
+import { Building2, UserPlus, MoreVertical, Pause, Trash2, Edit } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 interface OpenInvitation {
   id: string
@@ -65,6 +71,7 @@ export default function PlatformTenantsPage() {
   const [tenants, setTenants] = React.useState<TenantSummary[]>([])
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState("")
+  const [actionLoading, setActionLoading] = React.useState<string | null>(null)
 
   React.useEffect(() => {
     let active = true
@@ -76,6 +83,46 @@ export default function PlatformTenantsPage() {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [])
+
+  const handlePause = async (tenantId: string, tenantName: string) => {
+    if (!confirm(`Pause ${tenantName}? Users will not be able to sign in.`)) return
+    setActionLoading(tenantId)
+    try {
+      const res = await fetch(`/api/platform/tenants/${tenantId}/pause`, { method: "POST" })
+      if (!res.ok) {
+        const data = await res.json()
+        throw new Error(data.error || "Failed to pause tenant")
+      }
+      // Refresh the list
+      const refreshRes = await fetch("/api/platform/tenants", { cache: "no-store" })
+      const refreshData = await refreshRes.json()
+      setTenants(refreshData.tenants ?? [])
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to pause tenant")
+    } finally {
+      setActionLoading(null)
+    }
+  }
+
+  const handleDelete = async (tenantId: string, tenantName: string) => {
+    if (!confirm(`Deactivate ${tenantName}? This will disable access but preserve all data.`)) return
+    setActionLoading(tenantId)
+    try {
+      const res = await fetch(`/api/platform/tenants/${tenantId}/delete`, { method: "DELETE" })
+      if (!res.ok) {
+        const data = await res.json()
+        throw new Error(data.error || "Failed to deactivate tenant")
+      }
+      // Refresh the list
+      const refreshRes = await fetch("/api/platform/tenants", { cache: "no-store" })
+      const refreshData = await refreshRes.json()
+      setTenants(refreshData.tenants ?? [])
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to deactivate tenant")
+    } finally {
+      setActionLoading(null)
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -149,6 +196,36 @@ export default function PlatformTenantsPage() {
                       </div>
                       <Badge variant={state.tone === "success" ? "success" : state.tone === "warn" ? "warning" : "secondary"}>{state.label}</Badge>
                       <Badge variant={t.isActive ? "success" : "secondary"}>{t.isActive ? "Active" : "Disabled"}</Badge>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" disabled={actionLoading === t.id}>
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem asChild>
+                            <Link href={`/platform/tenants/${t.id}/edit`}>
+                              <Edit className="mr-2 h-4 w-4" />
+                              Edit
+                            </Link>
+                          </DropdownMenuItem>
+                          {t.isActive && (
+                            <DropdownMenuItem onClick={() => handlePause(t.id, t.name)}>
+                              <Pause className="mr-2 h-4 w-4" />
+                              Pause subscription
+                            </DropdownMenuItem>
+                          )}
+                          {t.isActive && (
+                            <DropdownMenuItem
+                              onClick={() => handleDelete(t.id, t.name)}
+                              className="text-destructive focus:text-destructive"
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              Deactivate
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                   </li>
                 )

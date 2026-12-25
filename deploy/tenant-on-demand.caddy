@@ -1,20 +1,21 @@
 # Behindplay on-demand TLS for tenant subdomains
-# Install: sudo cp tenant-on-demand.caddy /etc/caddy/sites-enabled/behindplay-tenant.caddy
-#          sudo caddy reload --config /etc/caddy/Caddyfile
 #
-# This config handles {tenant}.behindplay.com with automatic HTTPS via Let's Encrypt.
-# Caddy will call the ask endpoint before issuing a certificate; the app refuses
-# unknown or suspended tenants, so certificates are never issued for arbitrary domains.
+# NOTE: The on_demand_tls ask endpoint must be configured in the main /etc/caddy/Caddyfile
+# global options block, not in this imported file. Add this line inside the { } block:
+#
+#   on_demand_tls {
+#       ask http://127.0.0.1:3000/api/platform/tls-ask/{domain}
+#   }
+#
+# This file handles {tenant}.behindplay.com with automatic HTTPS via Let's Encrypt.
+# The ask endpoint validates that the tenant exists and is active before Caddy issues a certificate.
 
 *.behindplay.com {
 	tls {
 		on_demand
-		ask http://127.0.0.1:3000/api/platform/tls-ask/{host}
 	}
 
-	reverse_proxy 127.0.0.1:3002 {
-		header_up X-Forwarded-Host {host}
-	}
+	reverse_proxy 127.0.0.1:3002
 
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
