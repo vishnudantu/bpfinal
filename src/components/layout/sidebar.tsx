@@ -29,6 +29,11 @@ interface NavItem {
   permission?: string
   /** Shown only to platform administrators (no tenant + SUPER_ADMIN), never to tenant users. */
   platformOnly?: true
+  /**
+   * Names the cluster this entry belongs to. A hub page shows the entries sharing a cluster as
+   * tabs, so a group can list a cluster once and the pages carry the rest.
+   */
+  tabGroup?: string
 }
 
 interface NavGroup {
@@ -36,54 +41,61 @@ interface NavGroup {
   items: NavItem[]
 }
 
+/**
+ * Six groups, and as few visible entries per group as the work allows.
+ *
+ * This used to be seven groups and roughly forty-five entries, with "Cricket" alone holding
+ * eighteen — a wall that made the product look larger than it is and buried everything below the
+ * fold. Routes are unchanged and all still reachable; what changed is how many are shown at once.
+ *
+ * Where a group had a cluster of related pages, the group now names the cluster and the pages live
+ * as tabs inside it. `tabGroup` records which cluster an entry belongs to, so a hub page can show
+ * its siblings as tabs and mark the current one.
+ */
 const navigation: NavGroup[] = [
   {
-    title: "Overview",
+    title: "Workspace",
     items: [
       { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
       { title: "Reports", href: "/reports", icon: BarChart3, permission: "reports:read" },
       { title: "Revenue", href: "/revenue", icon: IndianRupee, permission: "reports:read" },
       { title: "Reconciliation", href: "/reconciliation", icon: Scale, permission: "reports:read" },
-      { title: "Audit Logs", href: "/audit", icon: Database, permission: "audit:read" },
+      { title: "eFiles", href: "/efiles", icon: FolderOpen, permission: "org:read" },
+      { title: "Notifications", href: "/notifications", icon: Bell, permission: "notifications:read" },
     ],
   },
   {
-    title: "Cricket",
+    title: "Players",
     items: [
-      { title: "People", href: "/selection/people", icon: UserRound, permission: "person:read" },
-      { title: "Registrations", href: "/registrations", icon: ContactRound, permission: "person:read" },
-      { title: "Registration actions", href: "/registration-actions", icon: History, permission: "person:read" },
-      { title: "Transfers", href: "/transfers", icon: ArrowLeftRight, permission: "person:read" },
-      { title: "Seasons", href: "/selection/seasons", icon: CalendarRange, permission: "selection:read" },
-      { title: "Nominations", href: "/selection/nominations", icon: ScrollText, permission: "selection:read" },
-      { title: "Selection", href: "/selection", icon: Trophy, permission: "selection:read" },
-      { title: "Squad review", href: "/selection/review", icon: Trophy, permission: "selection:read" },
-      { title: "Competitions", href: "/competitions", icon: Trophy, permission: "selection:read" },
-      { title: "Teams", href: "/competitions/teams", icon: Users, permission: "selection:read" },
-      { title: "Editions", href: "/competitions/editions", icon: CalendarRange, permission: "selection:read" },
-      { title: "Fixtures", href: "/competitions/fixtures", icon: Calendar, permission: "selection:read" },
+      { title: "Players", href: "/selection/people", icon: UserRound, permission: "person:read", tabGroup: "players" },
+      { title: "Registrations", href: "/registrations", icon: ContactRound, permission: "person:read", tabGroup: "players" },
+      { title: "Transfers", href: "/transfers", icon: ArrowLeftRight, permission: "person:read", tabGroup: "players" },
+      { title: "Registration actions", href: "/registration-actions", icon: History, permission: "person:read", tabGroup: "players" },
+      { title: "Academies & development", href: "/academies", icon: GraduationCap, permission: "person:read" },
+      { title: "Seasons", href: "/selection/seasons", icon: CalendarRange, permission: "selection:read", tabGroup: "selection" },
+      { title: "Nominations", href: "/selection/nominations", icon: ScrollText, permission: "selection:read", tabGroup: "selection" },
+      { title: "Selection", href: "/selection", icon: Trophy, permission: "selection:read", tabGroup: "selection" },
+      { title: "Squad review", href: "/selection/review", icon: Trophy, permission: "selection:read", tabGroup: "selection" },
       { title: "Scorecards", href: "/scorecards", icon: ClipboardList, permission: "selection:read" },
-      { title: "Monitoring", href: "/monitoring", icon: MapPin, permission: "org:read" },
+      { title: "Competitions", href: "/competitions", icon: Trophy, permission: "selection:read", tabGroup: "competitions" },
+      { title: "Teams", href: "/competitions/teams", icon: Users, permission: "selection:read", tabGroup: "competitions" },
+      { title: "Fixtures", href: "/competitions/fixtures", icon: Calendar, permission: "selection:read", tabGroup: "competitions" },
+      { title: "Editions", href: "/competitions/editions", icon: CalendarRange, permission: "selection:read", tabGroup: "competitions" },
+    ],
+  },
+  {
+    title: "People",
+    items: [
+      { title: "People register", href: "/people", icon: Users },
+      { title: "Officials & coaches", href: "/officials", icon: UserCog, permission: "person:read" },
+      { title: "Monitoring", href: "/monitoring", icon: MapPin, permission: "org:read", tabGroup: "organisation" },
+      { title: "Structure", href: "/organisation", icon: Building2, permission: "org:read", tabGroup: "organisation" },
+      { title: "Positions", href: "/organisation/positions", icon: UserCog, permission: "org:read", tabGroup: "organisation" },
+      { title: "Appointments", href: "/organisation/appointments", icon: Briefcase, permission: "org:read", tabGroup: "organisation" },
+      { title: "Grants", href: "/organisation/grants", icon: ShieldCheck, permission: "org:read", tabGroup: "organisation" },
+      { title: "Affiliations", href: "/organisation/affiliations", icon: Link2, permission: "org:read", tabGroup: "organisation" },
       { title: "Club workspace", href: "/monitoring/clubs", icon: Building2, permission: "org:read" },
       { title: "Pathway", href: "/monitoring/pathway", icon: Route, permission: "person:read" },
-      { title: "Officials & coaches", href: "/officials", icon: UserCog, permission: "person:read" },
-      { title: "Academies & development", href: "/academies", icon: GraduationCap, permission: "person:read" },
-    ],
-  },
-  {
-    title: "Organisation",
-    items: [
-      { title: "Structure", href: "/organisation", icon: Building2, permission: "org:read" },
-      { title: "Positions", href: "/organisation/positions", icon: UserCog, permission: "org:read" },
-      { title: "Appointments", href: "/organisation/appointments", icon: Briefcase, permission: "org:read" },
-      { title: "Grants", href: "/organisation/grants", icon: ShieldCheck, permission: "org:read" },
-      { title: "Affiliations", href: "/organisation/affiliations", icon: Link2, permission: "org:read" },
-    ],
-  },
-  {
-    title: "Association Office",
-    items: [
-      { title: "eFiles", href: "/efiles", icon: FolderOpen, permission: "org:read" },
     ],
   },
   {
@@ -92,32 +104,27 @@ const navigation: NavGroup[] = [
       { title: "Matches", href: "/matches", icon: Calendar, permission: "matches:read" },
       { title: "Venues", href: "/admin/venues", icon: Building2, permission: "matches:read" },
       { title: "Requests", href: "/requests", icon: FileText, permission: "requests:read" },
-      { title: "Approvals", href: "/approvals", icon: ClipboardList, permission: "approvals:read" },
-      { title: "Approval Workflows", href: "/admin/workflows", icon: GitBranch, permission: "approvals:read" },
+      { title: "Approvals", href: "/approvals", icon: ClipboardList, permission: "approvals:read", tabGroup: "ticket-operations" },
+      { title: "Approval Workflows", href: "/admin/workflows", icon: GitBranch, permission: "approvals:read", tabGroup: "ticket-operations" },
       { title: "Allocations", href: "/allocations", icon: Package, permission: "allocations:read" },
-      { title: "Distribution", href: "/distribution", icon: Truck, permission: "distribution:read" },
-      { title: "Gate Scan", href: "/gate-scan", icon: QrCode, permission: "distribution:read" },
+      { title: "Distribution", href: "/distribution", icon: Truck, permission: "distribution:read", tabGroup: "ticket-operations" },
+      { title: "Gate Scan", href: "/gate-scan", icon: QrCode, permission: "distribution:read", tabGroup: "ticket-operations" },
       { title: "Inventory", href: "/inventory", icon: Ticket, permission: "inventory:read" },
-      { title: "Quotas", href: "/quotas", icon: Shield, permission: "quotas:read" },
-      { title: "Quota Templates", href: "/admin/quota-templates", icon: Layers3, permission: "quotas:read" },
+      { title: "Quotas", href: "/quotas", icon: Shield, permission: "quotas:read", tabGroup: "quotas" },
+      { title: "Quota Templates", href: "/admin/quota-templates", icon: Layers3, permission: "quotas:read", tabGroup: "quotas" },
       { title: "Requesters", href: "/requesters", icon: Users, permission: "requests:read" },
     ],
   },
   {
-    title: "People",
+    title: "Administration",
     items: [
       { title: "User Administration", href: "/admin/users", icon: UserCog, permission: "users:read" },
       { title: "Roles & Permissions", href: "/admin/roles", icon: Shield, permission: "roles:read" },
-    ],
-  },
-  {
-    title: "System",
-    items: [
-      { title: "Integrations", href: "/admin/integrations", icon: Plug, permission: "settings:read" },
-      { title: "System Settings", href: "/admin/settings", icon: Settings, permission: "settings:read" },
       { title: "Organisation settings", href: "/admin/tenant-settings", icon: Building2, permission: "settings:read" },
+      { title: "System Settings", href: "/admin/settings", icon: Settings, permission: "settings:read" },
+      { title: "Integrations", href: "/admin/integrations", icon: Plug, permission: "settings:read" },
       { title: "Import / Export", href: "/admin/import-export", icon: FolderOpen, permission: "requests:bulk_import" },
-      { title: "Notifications", href: "/notifications", icon: Bell, permission: "notifications:read" },
+      { title: "Audit Logs", href: "/audit", icon: Database, permission: "audit:read" },
     ],
   },
   {
@@ -148,7 +155,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
   const roles = session?.roles ?? []
   const primaryRole = activeRole && roles.includes(activeRole) ? activeRole : (roles[0] ?? "")
 
-  // Permission filtering preserved: same permission strings, same check. Within the Cricket group
+  // Permission filtering preserved: same permission strings, same check. Within the Players group
   // the items are then reordered so the session's primary role surfaces its own modules first —
   // a title alone never confers authority, but the modules a role leads with come to the front.
   const groups = React.useMemo(
@@ -158,7 +165,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
           (!item.platformOnly || isPlatformAdministrator)
           && (!item.permission || session?.permissions.includes(item.permission))
         )
-        const items = group.title === "Cricket"
+        const items = group.title === "Players"
           ? orderByRole(filtered.map((i) => i.href), primaryRole).map((href) => filtered.find((i) => i.href === href)!).filter(Boolean)
           : filtered
         return { ...group, items }
