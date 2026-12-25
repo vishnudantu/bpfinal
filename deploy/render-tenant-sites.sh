@@ -95,6 +95,12 @@ ${slug}.${PLATFORM_DOMAIN} {
 	encode gzip
 
 	reverse_proxy 127.0.0.1:${APP_PORT} {
+		# The application resolves the tenant from the Host header. The platform's own site block
+		# sets this explicitly, and a tenant block that omits it can be handed the upstream
+		# address instead of the name the visitor typed — which resolves to no tenant and fails
+		# every sign-in with the same "invalid email or password" a wrong password produces.
+		header_up Host {host}
+		header_up X-Forwarded-Host {host}
 		header_up X-Forwarded-Proto {scheme}
 	}
 
