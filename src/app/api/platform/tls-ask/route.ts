@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
+import { runWithTenantScope } from '@/lib/tenant-context'
 
 /**
  * Caddy on-demand TLS "ask" endpoint.
@@ -86,10 +87,16 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const tenant = await prisma.tenant.findFirst({
-      where: { slug: label },
-      select: { id: true, isActive: true },
-    })
+    // Caddy sends no session, so this request carries no tenant scope and the extension refuses
+    // every query under it ("no authenticated tenant scope" — tenant-prisma checks for a scope
+    // before it consults PLATFORM_ONLY_MODELS). Platform scope is the established way for
+    // scope-less work to reach a platform table; lib/integrations and lib/provisioning-runner do
+    // the same. It is confined to the closure below, which is the only code that runs under it
+    // and touches nothing but Tenant.
+    const tenant = await runWithTenantScope(
+      { kind: 'platform' },
+      async () => prisma.tenant.findFirst({ where: { slug: label }, select: { id: true, isActive: true } }),
+    )
 
     // Fail closed: an absent, inactive, or unresolvable tenant is a refusal, never an issuance.
     if (!tenant || !tenant.isActive) {
