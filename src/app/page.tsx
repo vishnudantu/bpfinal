@@ -336,7 +336,7 @@ export default function PublicHomePage() {
                 className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-medium uppercase tracking-[0.2em] text-brand-cyan"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                The operating system for state sport
+                The operating system for sports administration
               </motion.div>
 
               <motion.h1
@@ -357,7 +357,7 @@ export default function PublicHomePage() {
                 transition={{ duration: 0.7, delay: 0.16, ease: EASE }}
                 className="mt-6 max-w-2xl text-lg leading-relaxed text-white/70 sm:text-xl"
               >
-                Behindplay is the operating system for state sport — cricket, selection,
+                Behindplay is the operating system for sports administration — cricket, selection,
                 registrations, officials, tickets and the office — every module the association
                 actually runs, as first-class modules on one accountable record.
               </motion.p>
@@ -704,7 +704,7 @@ export default function PublicHomePage() {
           <div className="flex items-center gap-4">
             <BrandLogo height={22} label="Behindplay" />
             <span className="hidden h-4 w-px bg-brand-ink/15 sm:block" aria-hidden="true" />
-            <span className="text-sm text-brand-ink-secondary">The operating system for state sport</span>
+            <span className="text-sm text-brand-ink-secondary">The operating system for sports administration</span>
           </div>
           <div className="flex items-center gap-6 text-sm text-brand-ink-secondary">
             <Link href="/login" className="rounded-sm font-medium text-brand-ink transition-colors hover:text-brand-cyan focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cyan">Sign in</Link>
