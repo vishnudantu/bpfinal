@@ -7,13 +7,13 @@
 #   1. load the new image (tenant-host sign-in + branded email)
 #   2. fix TRUSTED_HOSTS, which is hardcoded to a single host in compose.yml
 #   3. recreate the app container and wait for it to be healthy
-#   4. render one Caddy site block per active tenant
+#   5. render one Caddy site block per active tenant
 #
 # If anything fails, compose.yml is restored and the previous image is put back.
 
 set -euo pipefail
 
-IMAGE_TAG="final"
+IMAGE_TAG="people"
 NEW_IMAGE="behindplay-app:${IMAGE_TAG}"
 TARBALL="/tmp/behindplay-app-${IMAGE_TAG}.tar.gz"
 
@@ -76,9 +76,17 @@ grep -n 'image: behindplay-app:\|TRUSTED_HOSTS:' "${COMPOSE_FILE}" || die "compo
 grep -q 'TRUSTED_HOSTS: ${TRUSTED_HOSTS:-behindplay.com' "${COMPOSE_FILE}" \
   || die "TRUSTED_HOSTS was not updated; edit compose.yml manually"
 
-# --- 3. Recreate and wait ---------------------------------------------------
+# --- 3. Migrate before the app starts ---------------------------------------
+#
+# The schema must be ahead of the code: a container that starts against a schema missing a table
+# serves 500s on that route until the migration lands. This release adds PersonMembership.
 log ""
-log "3. Recreating ${APP_CONTAINER}"
+log "3. Running migrations"
+compose --profile migration run --rm migrate || { restore; die "migration failed"; }
+
+# --- 4. Recreate and wait ---------------------------------------------------
+log ""
+log "4. Recreating ${APP_CONTAINER}"
 compose up -d --force-recreate app || { restore; die "compose up failed"; }
 
 deadline=$(( $(date +%s) + 180 ))
@@ -102,7 +110,7 @@ echo "   TRUSTED_HOSTS in the container: $(docker exec "${APP_CONTAINER}" printe
 
 # --- 4. Tenant site blocks --------------------------------------------------
 log ""
-log "4. Rendering tenant site blocks"
+log "5. Rendering tenant site blocks"
 RENDERER="/tmp/render-tenant-sites.sh"
 if [ -f "${RENDERER}" ]; then
   chmod +x "${RENDERER}"
@@ -113,7 +121,7 @@ fi
 
 # --- 5. Verify --------------------------------------------------------------
 log ""
-log "5. Verifying"
+log "6. Verifying"
 FAILED=0
 for host in behindplay.com app.behindplay.com www.behindplay.com; do
   code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "https://${host}" 2>/dev/null || echo 000)"
