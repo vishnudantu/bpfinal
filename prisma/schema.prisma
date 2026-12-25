@@ -123,6 +123,9 @@ model Tenant {
   venueInspectionRows         VenueInspection[]         @relation("VenueInspectionTenant")
   venueWarrantyRows           VenueWarranty[]           @relation("VenueWarrantyTenant")
   personMembershipRows        PersonMembership[]        @relation("PersonMembershipTenant")
+  activityRows                Activity[]                @relation("ActivityTenant")
+  activityParticipantRows     ActivityParticipant[]     @relation("ActivityParticipantTenant")
+  activityResourceRows        ActivityResource[]        @relation("ActivityResourceTenant")
   sessionAttendanceRows       SessionAttendance[]       @relation("SessionAttendanceTenant")
   skillBaselineRows           SkillBaseline[]           @relation("SkillBaselineTenant")
   developmentPlanRows         DevelopmentPlan[]         @relation("DevelopmentPlanTenant")
@@ -340,6 +343,7 @@ model OrgUnit {
   officialAppointments OfficialAppointment[] @relation("OfficialAppointmentOrgUnit")
   academyCohorts       AcademyCohort[]       @relation("AcademyCohortOrgUnit")
   personMemberships    PersonMembership[]    @relation("PersonMembershipOrgUnit")
+  activities           Activity[]            @relation("ActivityOrgUnit")
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
   tenant Tenant @relation("OrgUnitTenant", fields: [tenantId], references: [id], onDelete: Restrict)
@@ -657,10 +661,11 @@ model Venue {
   updatedAt   DateTime @updatedAt()
   tenantId    String
 
-  matches Match[]
-  zones   VenueZone[]
+  matches    Match[]
+  zones      VenueZone[]
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant  Tenant      @relation("VenueTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  activities Activity[]  @relation("ActivityVenue")
+  tenant     Tenant      @relation("VenueTenant", fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, name])
   @@unique([tenantId, id])
@@ -1896,7 +1901,8 @@ model Person {
   memberships        PersonMembership[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant Tenant @relation("PersonTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant              Tenant                @relation("PersonTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  ActivityParticipant ActivityParticipant[]
 
   @@unique([tenantId, id])
   @@index([tenantId, fullName])
@@ -1952,7 +1958,8 @@ model Season {
   cohorts       AcademyCohort[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant Tenant @relation("SeasonTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  activities Activity[] @relation("ActivitySeason")
+  tenant     Tenant     @relation("SeasonTenant", fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -3220,4 +3227,100 @@ model PersonMembership {
   @@index([tenantId, orgUnitId])
   @@index([tenantId, personId])
   @@index([tenantId, status])
+}
+
+/// An activity is a dated piece of work the association runs: a district camp, a trial, a
+/// tournament, a tour, a training block.
+///
+/// It exists because the alternative is six unrelated tables. A camp involves players, coaches,
+/// a venue, expenditure, approvals, attendance and a completion report; without an aggregate to
+/// hang them on, those relationships live in people's heads and are reconstructed by hand after
+/// the fact. An activity is the thing the relationships survive on.
+model Activity {
+  id               String    @id @default(cuid())
+  /// CAMP | TRIAL | TOURNAMENT | TOUR | TRAINING | OTHER
+  kind             String
+  name             String
+  description      String?
+  /// The unit responsible — a district, an academy, the state office.
+  orgUnitId        String?
+  venueId          String?
+  seasonId         String?
+  startsOn         DateTime
+  endsOn           DateTime?
+  /// PLANNED | APPROVED | IN_PROGRESS | COMPLETED | CANCELLED | POSTPONED
+  status           String    @default("PLANNED")
+  /// The budget sanctioned for the activity, if any. The operational figure, not the ledger.
+  budgetSanctioned Decimal?  @db.Decimal(12, 2)
+  /// What was actually delivered. Written once, on completion.
+  completionReport String?
+  completedOn      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  tenantId         String
+
+  orgUnit      OrgUnit?              @relation("ActivityOrgUnit", fields: [tenantId, orgUnitId], references: [tenantId, id], onDelete: SetNull)
+  venue        Venue?                @relation("ActivityVenue", fields: [tenantId, venueId], references: [tenantId, id], onDelete: SetNull)
+  season       Season?               @relation("ActivitySeason", fields: [tenantId, seasonId], references: [tenantId, id], onDelete: SetNull)
+  tenant       Tenant                @relation("ActivityTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  participants ActivityParticipant[]
+  resources    ActivityResource[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, kind])
+  @@index([tenantId, status])
+  @@index([tenantId, startsOn])
+  @@index([tenantId, orgUnitId])
+}
+
+/// A person taking part in an activity, and in what capacity. Attendance is recorded against this
+/// row, so who was promised and who turned up are two facts rather than one.
+model ActivityParticipant {
+  id         String   @id @default(cuid())
+  activityId String
+  personId   String
+  /// PLAYER | COACH | OFFICIAL | STAFF | VOLUNTEER
+  capacity   String
+  /// CONFIRMED | ATTENDED | ABSENT | EXCUSED
+  attendance String   @default("CONFIRMED")
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  tenantId   String
+
+  activity Activity @relation(fields: [tenantId, activityId], references: [tenantId, id], onDelete: Cascade)
+  person   Person   @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
+  tenant   Tenant   @relation("ActivityParticipantTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, activityId, personId])
+  @@unique([tenantId, id])
+  @@index([tenantId, activityId])
+  @@index([tenantId, personId])
+}
+
+/// A resource committed to an activity: a venue booking, a net block, kit, transport, an
+/// official's engagement. Recorded against the activity so that moving its date shows what is
+/// affected before anyone confirms the move.
+model ActivityResource {
+  id         String   @id @default(cuid())
+  activityId String
+  /// VENUE_BOOKING | NETS | KIT | OFFICIAL | TRANSPORT | EQUIPMENT | CATERING | OTHER
+  kind       String
+  label      String
+  quantity   Int      @default(1)
+  /// Committed cost, if known. The operational figure behind the ledger, not the ledger.
+  cost       Decimal? @db.Decimal(12, 2)
+  /// Who is supplying it.
+  vendor     String?
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  tenantId   String
+
+  activity Activity @relation(fields: [tenantId, activityId], references: [tenantId, id], onDelete: Cascade)
+  tenant   Tenant   @relation("ActivityResourceTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, activityId])
+  @@index([tenantId, kind])
 }

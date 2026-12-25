@@ -11,6 +11,9 @@
  */
 export const TENANT_OWNED_MODELS = [
   'AcademyCohort',
+  'Activity',
+  'ActivityParticipant',
+  'ActivityResource',
   'AdminInvitation',
   'Affiliation',
   'Allocation',
