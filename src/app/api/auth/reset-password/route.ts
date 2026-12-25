@@ -39,16 +39,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const newPasswordHash = await hashPassword(password)
 
-    await prisma.$transaction(async (tx) => {
-      const userId = await runWithTenantScope({ kind: 'platform' }, async () => redeemResetToken(tx, token))
-
-      await tx.user.update({ where: { id: userId }, data: { passwordHash: newPasswordHash } })
-      // Revoking every session for the account is what makes a reset safe: a stolen session
-      // cannot outlive the reset.
-      await tx.sessionToken.deleteMany({ where: { userId } })
-      await recordAudit(tx, {
-        userId, entityType: 'USER', entityId: userId, action: 'PASSWORD_RESET',
-        changedFields: ['password'], severity: 'WARNING',
+    // The whole redemption runs in one platform scope. Scoping only `redeemResetToken`, as this
+    // route used to, left the password write, the session revocation and the audit entry under no
+    // scope at all — and this is a pre-authentication route, so nothing else establishes one.
+    await runWithTenantScope({ kind: 'platform' }, async () => {
+      await prisma.$transaction(async (tx) => {
+        const userId = await redeemResetToken(tx, token)
+        await tx.user.update({ where: { id: userId }, data: { passwordHash: newPasswordHash } })
+        // Revoking every session for the account is what makes a reset safe: a stolen session
+        // cannot outlive the reset.
+        await tx.sessionToken.deleteMany({ where: { userId } })
+        await recordAudit(tx, {
+          userId, entityType: 'USER', entityId: userId, action: 'PASSWORD_RESET',
+          changedFields: ['password'], severity: 'WARNING',
+        })
       })
     })
 

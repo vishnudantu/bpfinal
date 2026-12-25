@@ -59,11 +59,19 @@ async function beginReset(email: string): Promise<NextResponse> {
   let reset = false
   let delivered = false
   if (user?.isActive) {
-    const issued = await prisma.$transaction(async (tx) => {
-      const token = await issueResetToken(tx, user.id)
-      await recordAudit(tx, {
-        userId: user.id, entityType: 'USER', entityId: user.id, action: 'PASSWORD_RESET_ISSUED',
-        changedFields: ['passwordResetToken'],
+    // The token write and its audit entry have to run in the same scope as the lookup above.
+    // This route is pre-authentication, so nothing else establishes a scope, and the extension
+    // refuses every model under `none` — including PasswordResetToken, which has no tenant at
+    // all. Left outside, the transaction failed with:
+    //   Refused updateMany on PasswordResetToken: no authenticated tenant scope
+    const issued = await runWithTenantScope({ kind: 'platform' }, async () => {
+      const token = await prisma.$transaction(async (tx) => {
+        const created = await issueResetToken(tx, user.id)
+        await recordAudit(tx, {
+          userId: user.id, entityType: 'USER', entityId: user.id, action: 'PASSWORD_RESET_ISSUED',
+          changedFields: ['passwordResetToken'],
+        })
+        return created
       })
       return token
     })
