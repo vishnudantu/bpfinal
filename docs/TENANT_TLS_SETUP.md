@@ -1,101 +1,84 @@
-# Tenant Wildcard TLS
+# Tenant Subdomains
 
-Automatic HTTPS for `{tenant}.behindplay.com`.
+How `{tenant}.behindplay.com` gets a certificate.
 
-## The contract Caddy actually implements
+## The approach: one site block per tenant
 
-Everything below follows from `modules/caddytls/ondemand.go` in the Caddy source:
+`deploy/render-tenant-sites.sh` reads the active tenant slugs from the database and writes
+`/etc/caddy/sites-enabled/tenants.caddy` — one Caddy site block per tenant — then validates and
+reloads.
 
-```go
-askEndpoint, err := p.replacer.ReplaceOrErr(p.Endpoint, true, true)   // unknown placeholder -> error
-askURL, _ := url.Parse(askEndpoint)
-qs := askURL.Query()
-qs.Set("domain", name)                                                // name arrives as ?domain=
-askURL.RawQuery = qs.Encode()
-resp, err := onDemandAskClient.Get(askURLString)                      // GET, 2xx means "issue"
-```
-
-Four consequences, each of which has already cost an outage once:
-
-1. **The ask URL is a fixed path with no placeholders.** Caddy runs it through its replacer, and
-   an unknown placeholder is a hard error that fails the *entire Caddyfile* — not just the tenant
-   site. `{domain}` is not a Caddy placeholder. Using it took `behindplay.com` and
-   `app.behindplay.com` down along with the tenant subdomain.
-2. **The name arrives in `?domain=`, never in the path.** An endpoint that reads a `{host}` or
-   `{domain}` path parameter can never be reached by Caddy.
-3. **`ask` is a global option.** It belongs in the `{ }` block at the top of the Caddyfile;
-   inside `tls { }` it is a parse error (`unknown subdirective: ask`).
-4. **Only the failing name is cancelled.** A non-2xx response errors that one TLS handshake. The
-   site keeps serving, which is why the endpoint is written to fail closed.
-
-## The endpoint
-
-`src/app/api/platform/tls-ask/route.ts` — `GET /api/platform/tls-ask?domain=<name>`
-
-Refuses (non-2xx) unless all of these hold:
-
-| Check | Refusal |
-| --- | --- |
-| `domain` query param present and well-formed | `missing_domain` 400 |
-| name is under the platform domain | `not_tenant_label` 403 |
-| label is a single valid DNS label | `invalid_label` 403 |
-| label is not a platform-reserved name (`www`, `app`, `api`, …) | `reserved_label` 403 |
-| a tenant with that slug exists and `isActive` | `tenant_not_active` 404 |
-| the lookup itself succeeded | `lookup_failed` 503 |
-
-The tenant lookup is the rate limit: only real, active tenant slugs can ever be granted, so
-on-demand TLS cannot be driven into minting certificates for arbitrary names. The endpoint is
-unauthenticated by design — Caddy sends no credentials — so it is reachable only from loopback in
-practice and discloses nothing beyond "this slug is a live tenant".
-
-Set `PLATFORM_DOMAIN` to override `behindplay.com`.
-
-## Files
-
-| Path | Role |
-| --- | --- |
-| `src/app/api/platform/tls-ask/route.ts` | the ask endpoint |
-| `deploy/tenant-on-demand.caddy` | the `*.behindplay.com` site block |
-| `enable-tenant-tls.sh` | installs and validates the Caddy side on the VPS |
-
-## Deploying
-
-The endpoint has to be in the running image *before* Caddy is told to call it.
+The file is a derived artifact. Never hand-edit it; re-run the script instead. Re-running is also
+the correct step after onboarding, suspending or deleting a tenant.
 
 ```bash
-# 1. Build and ship the image (existing release process)
-docker buildx build --platform linux/amd64 \
-  -t behindplay-app:<tag> --target runner --load .
-
-# 2. Point both Compose files at it and recreate, then confirm
-curl -s 'http://127.0.0.1:3002/api/platform/tls-ask?domain=zzz-not-a-tenant.behindplay.com'
-# -> {"ok":false,"reason":"tenant_not_active"}   proves the handler is reachable
-
-# 3. Enable the Caddy side
-sudo ./enable-tenant-tls.sh
+sudo bash /tmp/render-tenant-sites.sh
 ```
 
-`enable-tenant-tls.sh` will not touch Caddy until step 2's probe succeeds. It discovers the
-loopback port from the live Caddy config rather than assuming one, backs up the Caddyfile,
-rewrites the `on_demand_tls` block in place (re-running cannot stack duplicates, and it repairs an
-existing `{domain}` URL), installs the site block, and runs `caddy validate` before reloading —
-restoring the backup if validation fails.
+## Why not a wildcard
 
-## Verifying
+The obvious config is `*.behindplay.com { tls { on_demand } }`. It does not work here, and the
+reason is worth recording because it cost a full outage to find.
 
-```bash
-curl -s 'http://127.0.0.1:3002/api/platform/tls-ask?domain=<slug>.behindplay.com'  # {"ok":true}
-curl -sI https://<slug>.behindplay.com                                              # first hit issues
-journalctl -u caddy -f
+A Caddy wildcard site address matches **every** single-label subdomain — including the platform's
+own `app`, `www`, `status` and `staging`. There is no directive that subtracts names from a
+wildcard. With the wildcard installed, those four stopped answering TLS completely:
+
+```
+app.behindplay.com      000   no certificate presented
+www.behindplay.com      000   no certificate presented
+status.behindplay.com   000   no certificate presented
+staging.behindplay.com  000   no certificate presented
+behindplay.com          200   certificate loaded since December
 ```
 
-The first request for a given subdomain takes a few seconds while ACME runs; later requests are
+The apex kept working only because it already had a certificate in memory. Caddy logged **no
+error** about any of it — nothing at INFO, nothing at WARN. Removing the wildcard restored all
+four immediately, which is what identified it.
+
+Exact site addresses cannot collide with one another, and Caddy refuses to load a config containing
+two blocks for the same address. So the failure mode moved from silent loss of certificate to a
+loud refusal at `caddy validate`.
+
+## What the script guards
+
+- **Slug validation.** A slug is interpolated into a Caddy config file, so it is matched against
+  `^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$` before use. Anything else is skipped with a warning —
+  this is the boundary that stops a malformed row from injecting directives.
+- **Platform collisions.** Slugs equal to `app`, `www`, `status`, `staging`, `admin`, `api` or
+  `mail` are skipped. Onboarding refuses these too, so this is defence in depth for hand-edited
+  rows.
+- **Empty result.** If the query returns nothing, the script stops rather than writing an empty
+  file, which would silently withdraw every tenant's certificate and route.
+- **Validation before reload.** `caddy validate` runs on the whole config with the new file in
+  place. On failure the file is removed and the running config is untouched.
+
+## The ask endpoint
+
+`src/app/api/platform/tls-ask` exists and is tested, but the per-tenant approach does not use it —
+explicit blocks issue certificates through Caddy's normal automatic HTTPS, with no on-demand
+permission step. It is left in place because it is harmless and correct should on-demand TLS ever
+be wanted; nothing references it.
+
+Two things about Caddy's on-demand contract, recorded because both caused failures:
+
+- The `ask` URL is a fixed path with **no placeholders**. Caddy runs it through its replacer and
+  rejects unknown placeholders, which fails the *entire* Caddyfile. `{domain}` is not a
+  placeholder. Caddy appends `?domain=<name>` itself and issues a GET.
+- Since **Caddy 2.11** the permission module is required: `on_demand_tls { permission http <url> }`.
+  The older bare `ask <url>` form no longer supplies one, and a config without it fails to
+  provision while Caddy keeps serving its previous config — silent from the outside.
+
+## Operations
+
+| Task | Command |
+| --- | --- |
+| Render tenant sites | `sudo bash render-tenant-sites.sh` |
+| Which tenants are active | `docker exec behindplay-production-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "SELECT slug, \"isActive\" FROM \"Tenant\";"'` |
+| Watch issuance | `sudo journalctl -u caddy -f` |
+
+Set `PLATFORM_DOMAIN`, `APP_PORT`, `DB_CONTAINER` or `PLATFORM_LABELS` in the environment to
+override the defaults.
+
+The first request to a given host takes a few seconds while ACME runs; later requests are
 immediate.
-
-## Rollback
-
-```bash
-cp -a /etc/caddy/Caddyfile.bak.<stamp> /etc/caddy/Caddyfile
-rm -f /etc/caddy/sites-enabled/tenant-on-demand.caddy
-systemctl reload caddy
-```
