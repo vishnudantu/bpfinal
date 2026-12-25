@@ -26,11 +26,15 @@ fi
 # 1. Find the running application container.
 # ---------------------------------------------------------------------------
 log "Step 1: finding the running application"
-APP_CONTAINER="$(docker ps --format '{{.Names}}\t{{.Image}}' \
-  | grep -iE 'app|web' | head -1 | cut -f1 || true)"
-APP_IMAGE="$(docker ps --format '{{.Names}}\t{{.Image}}' \
-  | grep -iE 'app|web' | head -1 | cut -f2 || true)"
-[ -n "${APP_CONTAINER}" ] || fail "no running application container found"
+# Both environments run on this host, so prefer the production app when naming it.
+APP_ROW="$(docker ps --format '{{.Names}}\t{{.Image}}' \
+  | grep -i production | grep -iE 'app|web' | head -1 || true)"
+if [ -z "${APP_ROW}" ]; then
+  APP_ROW="$(docker ps --format '{{.Names}}\t{{.Image}}' | grep -iE 'app|web' | head -1 || true)"
+fi
+[ -n "${APP_ROW}" ] || fail "no running application container found"
+APP_CONTAINER="${APP_ROW%%$'\t'*}"
+APP_IMAGE="${APP_ROW##*$'\t'}"
 log "  ${APP_CONTAINER} (${APP_IMAGE})"
 
 # ---------------------------------------------------------------------------
