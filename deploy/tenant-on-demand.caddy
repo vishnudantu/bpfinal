@@ -9,9 +9,14 @@
 #
 #   {
 #       on_demand_tls {
-#           ask http://127.0.0.1:3002/api/platform/tls-ask
+#           permission http http://127.0.0.1:3002/api/platform/tls-ask
 #       }
 #   }
+#
+# Since Caddy 2.11 the permission module is REQUIRED and the bare `ask <url>` form no longer
+# supplies one. A config that omits it fails to provision — "on-demand TLS cannot be enabled
+# without a permission module" — and Caddy keeps running the previous config, so the failure is
+# silent from the outside while every hostname lacking a loaded certificate stops answering TLS.
 #
 # That URL is a fixed path with NO placeholders. Caddy runs it through its replacer, which rejects
 # unknown placeholders and fails the entire Caddyfile when it meets one — `{domain}` is not a Caddy
@@ -21,6 +26,9 @@
 #
 # `reverse_proxy` targets the Compose-published application port on loopback. enable-tenant-tls.sh
 # reads the port from the live Caddy config rather than trusting a hardcoded value.
+#
+# This wildcard also matches the platform's own hosts (app, www, status, staging), so the ask
+# endpoint grants those rather than refusing them. Refusing them left them with no certificate.
 
 *.behindplay.com {
 	tls {

@@ -22,33 +22,29 @@ import { runWithTenantScope } from '@/lib/tenant-context'
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const
 
-// Names the platform itself serves. The wildcard tenant site must never obtain a certificate for
-// these, so they are refused here even if a site block is misconfigured to route them to it.
-const RESERVED_SUBDOMAINS = new Set([
-  'www',
-  'api',
-  'app',
-  'admin',
-  'platform',
-  'staging',
-  'status',
-  'mail',
-  'smtp',
-  'ftp',
-  'db',
-  'database',
-  'cdn',
-  'static',
-  'assets',
-  'img',
-  'images',
-  'docs',
-  'blog',
-  'help',
-  'support',
-])
-
+// The labels the platform serves itself: www, app, status and staging.
+//
+// These used to be refused here, on the reasoning that the wildcard tenant site must never obtain
+// a certificate for them. That reasoning was wrong and cost an outage. `*.behindplay.com` matches
+// `app.behindplay.com` too, so when the wildcard site is present Caddy resolves those names'
+// certificates through the on-demand policy — and a refusal left `app`, `www`, `status` and
+// `staging` with no certificate at all, while the apex kept serving from one loaded in December.
+//
+// They are the platform's own names, so granting them is correct. What the endpoint withholds is
+// everything that is neither ours nor a live tenant, which is the property that actually matters:
+// a name nobody owns can never be granted. Tenant slugs cannot collide with these, because
+// onboarding refuses reserved slugs (lib/platform-onboarding).
 const MAX_DOMAIN_LENGTH = 253
+
+/** Read per request so the list can be changed without a rebuild; it is a set of a few labels. */
+function platformLabels(): Set<string> {
+  return new Set(
+    (process.env.PLATFORM_HOST_LABELS ?? 'www,app,status,staging')
+      .split(',')
+      .map((label) => label.trim().toLowerCase())
+      .filter(Boolean),
+  )
+}
 
 // A single DNS label: letters, digits, and interior hyphens. Rejecting anything else at the
 // boundary keeps the lookup to the exact shape a tenant slug can take.
@@ -82,8 +78,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!DNS_LABEL.test(label)) {
     return deny('invalid_label', 403)
   }
-  if (RESERVED_SUBDOMAINS.has(label)) {
-    return deny('reserved_label', 403)
+
+  // The platform's own hosts. Checked before the tenant lookup because they are not tenants.
+  if (platformLabels().has(label)) {
+    return NextResponse.json({ ok: true }, { headers: NO_STORE })
   }
 
   try {

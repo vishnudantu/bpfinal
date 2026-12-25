@@ -133,15 +133,31 @@ describe('the ask endpoint refuses everything else', () => {
     expect(response.status).toBe(403)
   })
 
-  it.each(['www', 'app', 'api', 'admin', 'staging', 'support'])(
-    'refuses the reserved label %s even though it is a valid slug shape',
+  // `*.behindplay.com` also matches the platform's own hosts, so Caddy resolves their
+  // certificates through this endpoint. Refusing them left app, www, status and staging with no
+  // certificate at all — that was a production outage, not a hardening measure.
+  it.each(['www', 'app', 'status', 'staging'])(
+    'grants the platform own host %s even though no tenant holds it',
     async (label) => {
-      tenants = [{ slug: label, isActive: true }]
+      tenants = []
       const response = await GET(ask(`${label}.behindplay.com`))
-      expect(response.status).toBe(403)
-      await expect(response.json()).resolves.toEqual({ ok: false, reason: 'reserved_label' })
+      expect(response.status).toBe(200)
+      await expect(response.json()).resolves.toEqual({ ok: true })
     },
   )
+
+  it('still refuses a label that is neither a platform host nor a tenant', async () => {
+    tenants = []
+    const response = await GET(ask('nobody-holds-this.behindplay.com'))
+    expect(response.status).toBe(404)
+  })
+
+  it('reads the platform host list from PLATFORM_HOST_LABELS', async () => {
+    tenants = []
+    process.env.PLATFORM_HOST_LABELS = 'portal,intranet'
+    expect((await GET(ask('portal.behindplay.com'))).status).toBe(200)
+    expect((await GET(ask('app.behindplay.com'))).status).toBe(404)
+  })
 
   it.each([
     ['a label with a dot', 'a.b.behindplay.com'],

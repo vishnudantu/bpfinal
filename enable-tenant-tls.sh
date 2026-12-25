@@ -108,7 +108,7 @@ if awk -v askurl="${ASK_URL}" '
   $0 ~ /^[ \t]*on_demand_tls[ \t]*\{/ { in_block = 1; depth = 1; next }
   { print }
   !inserted && $0 ~ /^[ \t]*\{[ \t]*$/ {
-    printf "\ton_demand_tls {\n\t\task %s\n\t}\n", askurl
+    printf "\ton_demand_tls {\n\t\tpermission http %s\n\t}\n", askurl
     inserted = 1
   }
   END { if (!inserted) { exit 3 } }
@@ -116,7 +116,7 @@ if awk -v askurl="${ASK_URL}" '
   :
 else
   # No global options block at all: Caddy requires it first, so create one.
-  { printf '{\n\ton_demand_tls {\n\t\task %s\n\t}\n}\n\n' "${ASK_URL}"
+  { printf '{\n\ton_demand_tls {\n\t\tpermission http %s\n\t}\n}\n\n' "${ASK_URL}"
     cat "${CADDYFILE}"
   } > "${TMP_FILE}"
 fi
