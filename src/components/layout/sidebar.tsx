@@ -67,6 +67,7 @@ const navigation: NavGroup[] = [
   {
     title: "Players",
     items: [
+      { title: "Activities", href: "/activities", icon: CalendarRange },
       { title: "Players", href: "/selection/people", icon: UserRound, permission: "person:read", tabGroup: "players" },
       { title: "Registrations", href: "/registrations", icon: ContactRound, permission: "person:read", tabGroup: "players" },
       { title: "Transfers", href: "/transfers", icon: ArrowLeftRight, permission: "person:read", tabGroup: "players" },
