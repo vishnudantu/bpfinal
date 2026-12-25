@@ -23,25 +23,26 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 1. The endpoint must exist in the running application image.
+# 1. Find the running application container.
 # ---------------------------------------------------------------------------
-log "Step 1: checking the deployed application for ${ASK_PATH}"
-APP_CONTAINER="$(docker ps --filter 'publish' --format '{{.Names}}' \
-  | grep -iE 'app|web' | head -1 || true)"
+log "Step 1: finding the running application"
+APP_CONTAINER="$(docker ps --format '{{.Names}}\t{{.Image}}' \
+  | grep -iE 'app|web' | head -1 | cut -f1 || true)"
+APP_IMAGE="$(docker ps --format '{{.Names}}\t{{.Image}}' \
+  | grep -iE 'app|web' | head -1 | cut -f2 || true)"
 [ -n "${APP_CONTAINER}" ] || fail "no running application container found"
-log "  container: ${APP_CONTAINER}"
-
-docker exec "${APP_CONTAINER}" sh -c "test -e /app/.next/server/app${ASK_PATH}" 2>/dev/null \
-  || fail "${ASK_PATH} is not in ${APP_CONTAINER}. Deploy the image that contains it first."
-log "  endpoint present"
+log "  ${APP_CONTAINER} (${APP_IMAGE})"
 
 # ---------------------------------------------------------------------------
 # 2. Find the loopback port Caddy should ask, and prove the endpoint answers.
 #
 #    The published port is not known in advance (it has differed between
 #    deployments), so every candidate the live Caddy config mentions is probed.
-#    A reachable handler replies with JSON carrying a "reason" key; a wrong
-#    port refuses the connection and an unknown path returns Next.js's own 404.
+#    This probe, not a filesystem check, is what proves the endpoint is there:
+#    an older image can carry a tls-ask directory whose handler reads a path
+#    param and answers a query request with Next.js's own 404. A reachable
+#    handler replies with JSON carrying a "reason" key; a wrong port refuses the
+#    connection outright.
 # ---------------------------------------------------------------------------
 log ""
 log "Step 2: locating the ask endpoint"
@@ -62,7 +63,11 @@ for candidate in ${CANDIDATES}; do
   esac
 done
 
-[ -n "${APP_PORT}" ] || fail "no local port served ${ASK_PATH}. Checked: ${CANDIDATES:-none}"
+if [ -z "${APP_PORT}" ]; then
+  fail "no local port served ${ASK_PATH}?domain=… (checked: ${CANDIDATES:-none}).
+       ${APP_CONTAINER} is running ${APP_IMAGE:-an unknown image}. Deploy the image
+       that contains the query-string ask endpoint, then re-run this script."
+fi
 
 ASK_URL="http://127.0.0.1:${APP_PORT}${ASK_PATH}"
 
