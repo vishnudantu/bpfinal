@@ -18,7 +18,7 @@ export class OfficialsError extends ApiError {
   }
 }
 
-export const OFFICIAL_KINDS = ['COACH', 'UMPIRE', 'REFEREE'] as const
+export const OFFICIAL_KINDS = ['COACH', 'UMPIRE', 'REFEREE', 'STAFF'] as const
 export const FITNESS_STATUS = ['CLEARED', 'RESTRICTED', 'PENDING', 'EXPIRED'] as const
 
 export const officialSchema = z.object({

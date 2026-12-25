@@ -15,142 +15,143 @@ datasource db {
 // ============================================
 
 model Tenant {
-  id          String    @id @default(cuid())
-  name        String    @unique
-  slug        String    @unique
+  id                 String    @id @default(cuid())
+  name               String    @unique
+  slug               String    @unique
   /// Hostname label beneath the platform domain (see lib/tenant-host). Must equal slug.
-  domain      String    @unique
-  branding    Json
+  domain             String    @unique
+  branding           Json
   /// A disabled tenant cannot sign in and its sessions resolve to no session.
-  isActive    Boolean   @default(true)
-  deactivatedAt DateTime?
+  isActive           Boolean   @default(true)
+  deactivatedAt      DateTime?
   /// Short display name (optional), e.g. "ACA".
-  shortName   String?
+  shortName          String?
   /// Association type / sport / state, captured at onboarding (optional).
-  associationType String?
-  sport        String?
-  state        String?
+  associationType    String?
+  sport              String?
+  state              String?
   /// Automated provisioning state machine (see Module 5).
-  provisioningStatus String @default("DRAFT")
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  provisioningStatus String    @default("DRAFT")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
-  invitations AdminInvitation[]
-  users User[]
-  venueRows             Venue[]   @relation("VenueTenant")
-  matchRows             Match[]   @relation("MatchTenant")
-  matchSessionRows      MatchSession[]   @relation("MatchSessionTenant")
-  ticketValidityRows    TicketValidity[]   @relation("TicketValidityTenant")
-  organisationRows      Organisation[]   @relation("OrganisationTenant")
-  requesterRows         Requester[]   @relation("RequesterTenant")
-  requesterMergeLogRows RequesterMergeLog[]   @relation("RequesterMergeLogTenant")
-  quotaTemplateRows     QuotaTemplate[]   @relation("QuotaTemplateTenant")
-  ticketCategoryRows    TicketCategory[]   @relation("TicketCategoryTenant")
-  inventoryPoolRows     InventoryPool[]   @relation("InventoryPoolTenant")
-  ticketSerialRows      TicketSerial[]   @relation("TicketSerialTenant")
-  quotaPoolRows         QuotaPool[]   @relation("QuotaPoolTenant")
-  quotaAllocationRows   QuotaAllocation[]   @relation("QuotaAllocationTenant")
-  quotaTransferRows     QuotaTransfer[]   @relation("QuotaTransferTenant")
-  requestRows           Request[]   @relation("RequestTenant")
-  requestItemRows       RequestItem[]   @relation("RequestItemTenant")
-  requestAttachmentRows RequestAttachment[]   @relation("RequestAttachmentTenant")
-  requestCommentRows    RequestComment[]   @relation("RequestCommentTenant")
-  requestReminderRows   RequestReminder[]   @relation("RequestReminderTenant")
-  approvalWorkflowRows  ApprovalWorkflow[]   @relation("ApprovalWorkflowTenant")
-  approvalStepDefinitionRows ApprovalStepDefinition[]   @relation("ApprovalStepDefinitionTenant")
-  approvalStepRows      ApprovalStep[]   @relation("ApprovalStepTenant")
-  approvalDecisionRows  ApprovalDecision[]   @relation("ApprovalDecisionTenant")
-  allocationRows        Allocation[]   @relation("AllocationTenant")
-  allocationItemRows    AllocationItem[]   @relation("AllocationItemTenant")
-  distributionBatchRows DistributionBatch[]   @relation("DistributionBatchTenant")
-  ticketIssuanceRows    TicketIssuance[]   @relation("TicketIssuanceTenant")
-  ticketHandoverRows    TicketHandover[]   @relation("TicketHandoverTenant")
-  ticketReturnRows      TicketReturn[]   @relation("TicketReturnTenant")
-  gateScanRows          GateScan[]   @relation("GateScanTenant")
-  notificationTemplateRows NotificationTemplate[]   @relation("NotificationTemplateTenant")
-  notificationLogRows   NotificationLog[]   @relation("NotificationLogTenant")
-  importJobRows         ImportJob[]   @relation("ImportJobTenant")
-  importRowRows         ImportRow[]   @relation("ImportRowTenant")
-  exportJobRows         ExportJob[]   @relation("ExportJobTenant")
-  systemSettingRows     SystemSetting[]   @relation("SystemSettingTenant")
+  invitations                 AdminInvitation[]
+  users                       User[]
+  venueRows                   Venue[]                   @relation("VenueTenant")
+  matchRows                   Match[]                   @relation("MatchTenant")
+  matchSessionRows            MatchSession[]            @relation("MatchSessionTenant")
+  ticketValidityRows          TicketValidity[]          @relation("TicketValidityTenant")
+  organisationRows            Organisation[]            @relation("OrganisationTenant")
+  requesterRows               Requester[]               @relation("RequesterTenant")
+  requesterMergeLogRows       RequesterMergeLog[]       @relation("RequesterMergeLogTenant")
+  quotaTemplateRows           QuotaTemplate[]           @relation("QuotaTemplateTenant")
+  ticketCategoryRows          TicketCategory[]          @relation("TicketCategoryTenant")
+  inventoryPoolRows           InventoryPool[]           @relation("InventoryPoolTenant")
+  ticketSerialRows            TicketSerial[]            @relation("TicketSerialTenant")
+  quotaPoolRows               QuotaPool[]               @relation("QuotaPoolTenant")
+  quotaAllocationRows         QuotaAllocation[]         @relation("QuotaAllocationTenant")
+  quotaTransferRows           QuotaTransfer[]           @relation("QuotaTransferTenant")
+  requestRows                 Request[]                 @relation("RequestTenant")
+  requestItemRows             RequestItem[]             @relation("RequestItemTenant")
+  requestAttachmentRows       RequestAttachment[]       @relation("RequestAttachmentTenant")
+  requestCommentRows          RequestComment[]          @relation("RequestCommentTenant")
+  requestReminderRows         RequestReminder[]         @relation("RequestReminderTenant")
+  approvalWorkflowRows        ApprovalWorkflow[]        @relation("ApprovalWorkflowTenant")
+  approvalStepDefinitionRows  ApprovalStepDefinition[]  @relation("ApprovalStepDefinitionTenant")
+  approvalStepRows            ApprovalStep[]            @relation("ApprovalStepTenant")
+  approvalDecisionRows        ApprovalDecision[]        @relation("ApprovalDecisionTenant")
+  allocationRows              Allocation[]              @relation("AllocationTenant")
+  allocationItemRows          AllocationItem[]          @relation("AllocationItemTenant")
+  distributionBatchRows       DistributionBatch[]       @relation("DistributionBatchTenant")
+  ticketIssuanceRows          TicketIssuance[]          @relation("TicketIssuanceTenant")
+  ticketHandoverRows          TicketHandover[]          @relation("TicketHandoverTenant")
+  ticketReturnRows            TicketReturn[]            @relation("TicketReturnTenant")
+  gateScanRows                GateScan[]                @relation("GateScanTenant")
+  notificationTemplateRows    NotificationTemplate[]    @relation("NotificationTemplateTenant")
+  notificationLogRows         NotificationLog[]         @relation("NotificationLogTenant")
+  importJobRows               ImportJob[]               @relation("ImportJobTenant")
+  importRowRows               ImportRow[]               @relation("ImportRowTenant")
+  exportJobRows               ExportJob[]               @relation("ExportJobTenant")
+  systemSettingRows           SystemSetting[]           @relation("SystemSettingTenant")
   /// Administrative profile. Time zone, financial year, languages, enabled modules, number
   /// series and season categories live here (see TenantProfile). Null until onboarding is completed.
-  profile                TenantProfile?
-  orgUnitRows            OrgUnit[]   @relation("OrgUnitTenant")
-  positionRows           Position[]   @relation("PositionTenant")
-  membershipRows         Membership[]   @relation("MembershipTenant")
-  appointmentRows        PositionAppointment[]   @relation("PositionAppointmentTenant")
-  roleGrantRows          RoleGrant[]   @relation("RoleGrantTenant")
-  documentRows           Document[]   @relation("DocumentTenant")
-  documentVersionRows    DocumentVersion[]   @relation("DocumentVersionTenant")
-  personRows             Person[]   @relation("PersonTenant")
-  personGuardianRows     PersonGuardian[]   @relation("PersonGuardianTenant")
-  seasonRows             Season[]   @relation("SeasonTenant")
-  nominationRows         Nomination[]   @relation("NominationTenant")
-  eligibilityCheckRows   EligibilityCheck[]   @relation("EligibilityCheckTenant")
-  assessmentRows         Assessment[]   @relation("AssessmentTenant")
-  recusalRows            Recusal[]   @relation("RecusalTenant")
-  selectionRows          Selection[]   @relation("SelectionTenant")
-  squadMemberRows        SquadMember[]   @relation("SquadMemberTenant")
-  squadRows              Squad[]   @relation("SquadTenant")
-  squadHandoverRows      SquadHandover[]   @relation("SquadHandoverTenant")
-  competitionRows        Competition[]   @relation("CompetitionTenant")
-  editionRows            Edition[]   @relation("EditionTenant")
-  teamRows               Team[]   @relation("TeamTenant")
-  teamEntryRows          TeamEntry[]   @relation("TeamEntryTenant")
-  fixtureRows            Fixture[]   @relation("FixtureTenant")
-  scorecardRows          Scorecard[]   @relation("ScorecardTenant")
-  battingLineRows        BattingLine[]   @relation("BattingLineTenant")
-  bowlingLineRows        BowlingLine[]   @relation("BowlingLineTenant")
-  fieldingLineRows       FieldingLine[]   @relation("FieldingLineTenant")
-  reviewQuestionRows     ReviewQuestion[]   @relation("ReviewQuestionTenant")
-  reviewResponseRows     ReviewResponse[]   @relation("ReviewResponseTenant")
-  playerRegistrationRows PlayerRegistration[]   @relation("PlayerRegistrationTenant")
-  affiliationRows        Affiliation[]   @relation("AffiliationTenant")
-  playerTransferRows     PlayerTransfer[]   @relation("PlayerTransferTenant")
-  registrationEligibilityRows RegistrationEligibility[]   @relation("RegistrationEligibilityTenant")
-  officialRows           Official[]   @relation("OfficialTenant")
-  officialAppointmentRows OfficialAppointment[]   @relation("OfficialAppointmentTenant")
-  registrationActionRows RegistrationAction[]   @relation("RegistrationActionTenant")
-  academyCohortRows      AcademyCohort[]   @relation("AcademyCohortTenant")
-  cohortMemberRows       CohortMember[]    @relation("CohortMemberTenant")
-  netSessionRows         NetSession[]      @relation("NetSessionTenant")
-  efileRows              EFile[]           @relation("EFileTenant")
-  efileNoteRows           EFileNote[]        @relation("EFileNoteTenant")
-  efileMovementRows       EFileMovement[]    @relation("EFileMovementTenant")
-  venueZoneRows           VenueZone[]         @relation("VenueZoneTenant")
-  venueAssetRows          VenueAsset[]        @relation("VenueAssetTenant")
-  venueInspectionRows     VenueInspection[]   @relation("VenueInspectionTenant")
-  venueWarrantyRows       VenueWarranty[]     @relation("VenueWarrantyTenant")
-  sessionAttendanceRows  SessionAttendance[] @relation("SessionAttendanceTenant")
-  skillBaselineRows      SkillBaseline[]   @relation("SkillBaselineTenant")
-  developmentPlanRows    DevelopmentPlan[] @relation("DevelopmentPlanTenant")
-  developmentReviewRows  DevelopmentReview[] @relation("DevelopmentReviewTenant")
+  profile                     TenantProfile?
+  orgUnitRows                 OrgUnit[]                 @relation("OrgUnitTenant")
+  positionRows                Position[]                @relation("PositionTenant")
+  membershipRows              Membership[]              @relation("MembershipTenant")
+  appointmentRows             PositionAppointment[]     @relation("PositionAppointmentTenant")
+  roleGrantRows               RoleGrant[]               @relation("RoleGrantTenant")
+  documentRows                Document[]                @relation("DocumentTenant")
+  documentVersionRows         DocumentVersion[]         @relation("DocumentVersionTenant")
+  personRows                  Person[]                  @relation("PersonTenant")
+  personGuardianRows          PersonGuardian[]          @relation("PersonGuardianTenant")
+  seasonRows                  Season[]                  @relation("SeasonTenant")
+  nominationRows              Nomination[]              @relation("NominationTenant")
+  eligibilityCheckRows        EligibilityCheck[]        @relation("EligibilityCheckTenant")
+  assessmentRows              Assessment[]              @relation("AssessmentTenant")
+  recusalRows                 Recusal[]                 @relation("RecusalTenant")
+  selectionRows               Selection[]               @relation("SelectionTenant")
+  squadMemberRows             SquadMember[]             @relation("SquadMemberTenant")
+  squadRows                   Squad[]                   @relation("SquadTenant")
+  squadHandoverRows           SquadHandover[]           @relation("SquadHandoverTenant")
+  competitionRows             Competition[]             @relation("CompetitionTenant")
+  editionRows                 Edition[]                 @relation("EditionTenant")
+  teamRows                    Team[]                    @relation("TeamTenant")
+  teamEntryRows               TeamEntry[]               @relation("TeamEntryTenant")
+  fixtureRows                 Fixture[]                 @relation("FixtureTenant")
+  scorecardRows               Scorecard[]               @relation("ScorecardTenant")
+  battingLineRows             BattingLine[]             @relation("BattingLineTenant")
+  bowlingLineRows             BowlingLine[]             @relation("BowlingLineTenant")
+  fieldingLineRows            FieldingLine[]            @relation("FieldingLineTenant")
+  reviewQuestionRows          ReviewQuestion[]          @relation("ReviewQuestionTenant")
+  reviewResponseRows          ReviewResponse[]          @relation("ReviewResponseTenant")
+  playerRegistrationRows      PlayerRegistration[]      @relation("PlayerRegistrationTenant")
+  affiliationRows             Affiliation[]             @relation("AffiliationTenant")
+  playerTransferRows          PlayerTransfer[]          @relation("PlayerTransferTenant")
+  registrationEligibilityRows RegistrationEligibility[] @relation("RegistrationEligibilityTenant")
+  officialRows                Official[]                @relation("OfficialTenant")
+  officialAppointmentRows     OfficialAppointment[]     @relation("OfficialAppointmentTenant")
+  registrationActionRows      RegistrationAction[]      @relation("RegistrationActionTenant")
+  academyCohortRows           AcademyCohort[]           @relation("AcademyCohortTenant")
+  cohortMemberRows            CohortMember[]            @relation("CohortMemberTenant")
+  netSessionRows              NetSession[]              @relation("NetSessionTenant")
+  efileRows                   EFile[]                   @relation("EFileTenant")
+  efileNoteRows               EFileNote[]               @relation("EFileNoteTenant")
+  efileMovementRows           EFileMovement[]           @relation("EFileMovementTenant")
+  venueZoneRows               VenueZone[]               @relation("VenueZoneTenant")
+  venueAssetRows              VenueAsset[]              @relation("VenueAssetTenant")
+  venueInspectionRows         VenueInspection[]         @relation("VenueInspectionTenant")
+  venueWarrantyRows           VenueWarranty[]           @relation("VenueWarrantyTenant")
+  personMembershipRows        PersonMembership[]        @relation("PersonMembershipTenant")
+  sessionAttendanceRows       SessionAttendance[]       @relation("SessionAttendanceTenant")
+  skillBaselineRows           SkillBaseline[]           @relation("SkillBaselineTenant")
+  developmentPlanRows         DevelopmentPlan[]         @relation("DevelopmentPlanTenant")
+  developmentReviewRows       DevelopmentReview[]       @relation("DevelopmentReviewTenant")
 }
 
 /// A pending administrator invitation for a tenant. Stores only a hash of the single-use token.
 /// Platform-owned (no tenantId): the platform administrator issues it, before the tenant's first
 /// administrator has an account. A resend invalidates the previous token; tokens expire after 24h.
 model AdminInvitation {
-  id           String    @id @default(cuid())
-  tenantId     String
+  id             String    @id @default(cuid())
+  tenantId       String
   /// SHA-256 of the random token. The token itself is never stored and never logged.
-  tokenHash    String    @unique
-  email        String
-  fullName     String
-  mobileNumber String?
+  tokenHash      String    @unique
+  email          String
+  fullName       String
+  mobileNumber   String?
   /// PENDING | SENT | ACCEPTED | REVOKED | EXPIRED
-  status       String    @default("PENDING")
+  status         String    @default("PENDING")
   /// PENDING | DELIVERED | SKIPPED. DELIVERED only when the provider confirmed the send.
-  deliveryStatus String  @default("PENDING")
-  expiresAt    DateTime
-  acceptedAt   DateTime?
-  revokedAt    DateTime?
+  deliveryStatus String    @default("PENDING")
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
   /// Count of email send attempts, for bounded retry reporting.
-  sendAttempts Int       @default(0)
-  lastSentAt   DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  sendAttempts   Int       @default(0)
+  lastSentAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -177,15 +178,15 @@ model PasswordResetToken {
 /// One background provisioning attempt for a tenant, with bounded backoff between retries.
 /// Platform-owned: it records what the platform provisioned, for which tenant.
 model ProvisioningJob {
-  id          String    @id @default(cuid())
-  tenantId    String
+  id        String   @id @default(cuid())
+  tenantId  String
   /// DRAFT | PROVISIONING | INVITATION_PENDING | INVITATION_SENT | HTTPS_PENDING | WORKSPACE_READY | ACTIVE | FAILED | SUSPENDED
-  state       String    @default("DRAFT")
-  attempts    Int       @default(0)
-  nextRunAt   DateTime
-  lastError   String?
-  updatedAt   DateTime  @updatedAt
-  createdAt   DateTime  @default(now())
+  state     String   @default("DRAFT")
+  attempts  Int      @default(0)
+  nextRunAt DateTime
+  lastError String?
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
 
   @@unique([tenantId, id])
   @@index([state, nextRunAt])
@@ -198,26 +199,26 @@ model ProvisioningJob {
 /// field; every write goes through lib/tenant-profile, which validates the whole object before
 /// it is stored and records the change in the audit trail.
 model TenantProfile {
-  id               String   @id @default(cuid())
-  tenantId         String   @unique
+  id                      String   @id @default(cuid())
+  tenantId                String   @unique
   /// IANA zone name, e.g. "Asia/Kolkata". Always stored exactly as the IANA database spells it.
-  timeZone         String?
+  timeZone                String?
   /// First month of the financial year, 1-12. India: 4 (April to March).
   financialYearStartMonth Int?
   /// BCP 47 language tags, first entry is the default. e.g. ["en-IN", "te-IN"]
-  languages        String[]
+  languages               String[]
   /// Module keys the tenant has enabled. A disabled module is hidden and its routes refuse.
-  enabledModules   String[]
+  enabledModules          String[]
   /// Per-series counters, e.g. { "FILE": { "prefix": "FILE", "pad": 5, "next": 12 } }
-  numberSeries     Json?
+  numberSeries            Json?
   /// Season categories the tenant uses, e.g. ["U19", "U16", "Senior"]
-  seasonCategories String[]
+  seasonCategories        String[]
   /// Free-form charter text for how authority is distributed. Guidance only; grants are RoleGrant rows.
-  authorityMatrix  Json?
-  venueTemplates   Json?
-  updatedAt        DateTime @updatedAt
+  authorityMatrix         Json?
+  venueTemplates          Json?
+  updatedAt               DateTime @updatedAt
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant                  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 }
 
 // ============================================
@@ -312,40 +313,41 @@ model RoleAssignment {
 /// This is the administrative unit a grant is scoped to. It is NOT the ticket `Organisation`
 /// (a requester directory that grants no rights) and not a login.
 model OrgUnit {
-  id            String    @id @default(cuid())
+  id        String   @id @default(cuid())
   /// Short, stable code, unique per tenant. Two tenants may each use "FIN".
-  code          String
+  code      String
   /// Display name, unique per tenant among ACTIVE units of the same type.
-  name          String
+  name      String
   /// OFFICE | DEPARTMENT | DISTRICT | CLUB | ACADEMY | VENUE | PROGRAMME | ASSOCIATION | VENUE_TEMPLATE
-  kind          String
-  parentId      String?
-  isActive      Boolean   @default(true)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  tenantId      String
-
-  @@unique([tenantId, code])
-  @@index([tenantId, kind])
-  @@index([tenantId, parentId])
+  kind      String
+  parentId  String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenantId  String
   /// The database refuses a row whose tenant does not exist, and a parent from another tenant.
-  parent        OrgUnit?   @relation("OrgUnitParent", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict)
+  parent    OrgUnit? @relation("OrgUnitParent", fields: [tenantId, parentId], references: [tenantId, id], onDelete: Restrict)
 
-  children      OrgUnit[]  @relation("OrgUnitParent")
-  positions     Position[]
-  grants        RoleGrant[]     @relation("RoleGrantOrgUnit")
-  memberships   Membership[]   @relation("MembershipOrgUnit")
-  parentAffiliations Affiliation[] @relation("AffiliationParent")
-  childAffiliations  Affiliation[] @relation("AffiliationChild")
-  playerRegistrations PlayerRegistration[] @relation("RegistrationOrgUnit")
-  outgoingTransfers   PlayerTransfer[] @relation("TransferFromUnit")
-  incomingTransfers   PlayerTransfer[] @relation("TransferToUnit")
+  children             OrgUnit[]             @relation("OrgUnitParent")
+  positions            Position[]
+  grants               RoleGrant[]           @relation("RoleGrantOrgUnit")
+  memberships          Membership[]          @relation("MembershipOrgUnit")
+  parentAffiliations   Affiliation[]         @relation("AffiliationParent")
+  childAffiliations    Affiliation[]         @relation("AffiliationChild")
+  playerRegistrations  PlayerRegistration[]  @relation("RegistrationOrgUnit")
+  outgoingTransfers    PlayerTransfer[]      @relation("TransferFromUnit")
+  incomingTransfers    PlayerTransfer[]      @relation("TransferToUnit")
   officialAppointments OfficialAppointment[] @relation("OfficialAppointmentOrgUnit")
-  academyCohorts       AcademyCohort[]   @relation("AcademyCohortOrgUnit")
+  academyCohorts       AcademyCohort[]       @relation("AcademyCohortOrgUnit")
+  personMemberships    PersonMembership[]    @relation("PersonMembershipOrgUnit")
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant        Tenant     @relation("OrgUnitTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("OrgUnitTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, code])
   @@unique([tenantId, id])
+  @@index([tenantId, kind])
+  @@index([tenantId, parentId])
 }
 
 /// A job. Authority attaches to the position and its scope, never to a person's name.
@@ -365,43 +367,43 @@ model Position {
   updatedAt   DateTime @updatedAt
   tenantId    String
 
-  @@unique([tenantId, code])
-  @@unique([tenantId, name])
-  @@index([tenantId, orgUnitId])
-
-  orgUnit      OrgUnit?             @relation(fields: [tenantId, orgUnitId], references: [tenantId, id], onDelete: Restrict)
+  orgUnit      OrgUnit?              @relation(fields: [tenantId, orgUnitId], references: [tenantId, id], onDelete: Restrict)
   appointments PositionAppointment[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant               @relation("PositionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("PositionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, name])
   @@unique([tenantId, id])
+  @@index([tenantId, orgUnitId])
 }
 
 /// Who holds which position, from when to when. Overlapping holders are refused by the service
 /// unless `isActing` is set: an acting appointment covers a leave or a vacancy and records who
 /// authorised it.
 model PositionAppointment {
-  id           String    @id @default(cuid())
-  positionId   String
-  userId       String
-  startsOn     DateTime
-  endsOn       DateTime?
-  isActing     Boolean   @default(false)
+  id            String    @id @default(cuid())
+  positionId    String
+  userId        String
+  startsOn      DateTime
+  endsOn        DateTime?
+  isActing      Boolean   @default(false)
   justification String?
-  authorisedBy String?
-  createdAt    DateTime  @default(now())
-  tenantId     String
+  authorisedBy  String?
+  createdAt     DateTime  @default(now())
+  tenantId      String
+
+  position   Position @relation(fields: [tenantId, positionId], references: [tenantId, id], onDelete: Cascade)
+  user       User     @relation("PositionAppointmentUser", fields: [userId], references: [id], onDelete: Cascade)
+  authoriser User?    @relation("PositionAppointmentAuthoriser", fields: [authorisedBy], references: [id], onDelete: SetNull)
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant Tenant @relation("PositionAppointmentTenant", fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@index([tenantId, positionId, startsOn])
   @@index([tenantId, userId])
-
-  position     Position  @relation(fields: [tenantId, positionId], references: [tenantId, id], onDelete: Cascade)
-  user         User      @relation("PositionAppointmentUser", fields: [userId], references: [id], onDelete: Cascade)
-  authoriser   User?     @relation("PositionAppointmentAuthoriser", fields: [authorisedBy], references: [id], onDelete: SetNull)
-
-  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant    @relation("PositionAppointmentTenant", fields: [tenantId], references: [id], onDelete: Restrict)
 }
 
 /// A dated grant of a role to a user, optionally confined to one organisation unit.
@@ -410,29 +412,29 @@ model PositionAppointment {
 /// reads both, so a grant made here takes effect at sign-in without any change to the sign-in
 /// path. `orgUnitId` null means the whole tenant.
 model RoleGrant {
-  id          String    @id @default(cuid())
-  userId      String
-  roleId      String
+  id        String    @id @default(cuid())
+  userId    String
+  roleId    String
   /// Null means the whole tenant.
-  orgUnitId   String?
-  startsOn    DateTime  @default(now())
-  endsOn      DateTime?
-  grantedBy   String?
-  reason      String?
-  isActive    Boolean   @default(true)
-  revokedAt   DateTime?
-  revokedBy   String?
-  createdAt   DateTime  @default(now())
-  tenantId    String
+  orgUnitId String?
+  startsOn  DateTime  @default(now())
+  endsOn    DateTime?
+  grantedBy String?
+  reason    String?
+  isActive  Boolean   @default(true)
+  revokedAt DateTime?
+  revokedBy String?
+  createdAt DateTime  @default(now())
+  tenantId  String
+
+  orgUnit OrgUnit? @relation("RoleGrantOrgUnit", fields: [tenantId, orgUnitId], references: [tenantId, id], onDelete: Restrict)
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant Tenant @relation("RoleGrantTenant", fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@index([tenantId, userId, isActive])
   @@index([tenantId, orgUnitId])
-
-  orgUnit     OrgUnit?   @relation("RoleGrantOrgUnit", fields: [tenantId, orgUnitId], references: [tenantId, id], onDelete: Restrict)
-
-  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant      Tenant    @relation("RoleGrantTenant", fields: [tenantId], references: [id], onDelete: Restrict)
 }
 
 /// A user's membership of one organisation unit, from when to when.
@@ -441,27 +443,27 @@ model RoleGrant {
 /// itself. Removing a membership blocks subsequent access to that unit's records while leaving
 /// the user's other units untouched. A user may hold several.
 model Membership {
-  id          String    @id @default(cuid())
-  userId      String
-  orgUnitId   String
-  startsOn    DateTime  @default(now())
-  endsOn      DateTime?
-  grantedBy   String?
-  reason      String?
-  isActive    Boolean   @default(true)
-  revokedAt   DateTime?
-  revokedBy   String?
-  createdAt   DateTime  @default(now())
-  tenantId    String
+  id        String    @id @default(cuid())
+  userId    String
+  orgUnitId String
+  startsOn  DateTime  @default(now())
+  endsOn    DateTime?
+  grantedBy String?
+  reason    String?
+  isActive  Boolean   @default(true)
+  revokedAt DateTime?
+  revokedBy String?
+  createdAt DateTime  @default(now())
+  tenantId  String
+
+  orgUnit OrgUnit @relation("MembershipOrgUnit", fields: [tenantId, orgUnitId], references: [tenantId, id], onDelete: Restrict)
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant Tenant @relation("MembershipTenant", fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, id])
   @@index([tenantId, userId, isActive])
   @@index([tenantId, orgUnitId])
-
-  orgUnit     OrgUnit    @relation("MembershipOrgUnit", fields: [tenantId, orgUnitId], references: [tenantId, id], onDelete: Restrict)
-
-  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant      Tenant    @relation("MembershipTenant", fields: [tenantId], references: [id], onDelete: Restrict)
 }
 
 /// A stable document. The record survives every new version; what changed is in DocumentVersion.
@@ -489,18 +491,18 @@ model Document {
   updatedAt        DateTime @updatedAt
   tenantId         String
 
-  @@unique([tenantId, number])
-  @@unique([tenantId, currentVersionId])
-  @@index([tenantId, subjectType, subjectId])
-  @@index([tenantId, classification])
-
-  owner            User                @relation("DocumentOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-  versions         DocumentVersion[]
-  currentVersion   DocumentVersion?    @relation("DocumentCurrentVersion", fields: [tenantId, currentVersionId], references: [tenantId, id], onDelete: Restrict)
+  owner          User              @relation("DocumentOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  versions       DocumentVersion[]
+  currentVersion DocumentVersion?  @relation("DocumentCurrentVersion", fields: [tenantId, currentVersionId], references: [tenantId, id], onDelete: Restrict)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant           Tenant              @relation("DocumentTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("DocumentTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, number])
+  @@unique([tenantId, currentVersionId])
   @@unique([tenantId, id])
+  @@index([tenantId, subjectType, subjectId])
+  @@index([tenantId, classification])
 }
 
 /// One immutable version of a document. Rows are never updated or deleted by the application.
@@ -528,16 +530,16 @@ model DocumentVersion {
   scanStatus    String   @default("SKIPPED")
   createdAt     DateTime @default(now())
 
-  @@unique([tenantId, documentId, versionNumber])
-  @@index([tenantId, documentId])
-
-  document      Document @relation(fields: [tenantId, documentId], references: [tenantId, id], onDelete: Cascade)
-  currentFor    Document? @relation("DocumentCurrentVersion")
-  uploadedBy    User      @relation("DocumentVersionUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  document   Document  @relation(fields: [tenantId, documentId], references: [tenantId, id], onDelete: Cascade)
+  currentFor Document? @relation("DocumentCurrentVersion")
+  uploadedBy User      @relation("DocumentVersionUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant        Tenant   @relation("DocumentVersionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("DocumentVersionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, documentId, versionNumber])
   @@unique([tenantId, id])
+  @@index([tenantId, documentId])
 }
 
 model SessionToken {
@@ -557,80 +559,79 @@ model SessionToken {
 // ============================================
 
 model User {
-  id           String    @id @default(cuid())
-  email        String    @unique
-  passwordHash String
-  fullName     String
-  mobileNumber String?   @unique
-  designation  String?
-  department   String?
-  employeeId   String?   @unique
-  isActive     Boolean   @default(true)
-  mfaEnabled   Boolean   @default(false)
-  mfaSecret    String?
+  id               String    @id @default(cuid())
+  email            String    @unique
+  passwordHash     String
+  fullName         String
+  mobileNumber     String?   @unique
+  designation      String?
+  department       String?
+  employeeId       String?   @unique
+  isActive         Boolean   @default(true)
+  mfaEnabled       Boolean   @default(false)
+  mfaSecret        String?
   mfaRecoveryCodes String[]  @default([])
-  lastLoginAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  lastLoginAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
   /// Tenant this user belongs to. Null only for platform administrators.
-  tenantId     String?
-  tenantRole   String?
+  tenantId         String?
+  tenantRole       String?
 
-  tenant                Tenant?             @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  roleAssignments                RoleAssignment[]          @relation("RoleAssignmentUser")
+  assignedRoles                  RoleAssignment[]          @relation("RoleAssignmentAssignedBy")
+  positionAppointments           PositionAppointment[]     @relation("PositionAppointmentUser")
+  authorisedAppointments         PositionAppointment[]     @relation("PositionAppointmentAuthoriser")
+  ownedDocuments                 Document[]                @relation("DocumentOwner")
+  uploadedVersions               DocumentVersion[]         @relation("DocumentVersionUploader")
+  createdRequests                Request[]                 @relation("RequestCreatedBy")
+  assignedRequests               Request[]                 @relation("RequestAssignedTo")
+  administeredMatches            Match[]                   @relation("MatchAdministrator")
+  ownedQuotas                    QuotaPool[]               @relation("QuotaOwner")
+  requestComments                RequestComment[]
+  requestReminders               RequestReminder[]
+  assignedApprovalSteps          ApprovalStep[]            @relation("ApprovalStepAssignedTo")
+  approvalDecisions              ApprovalDecision[]
+  allocations                    Allocation[]              @relation("AllocationOfficer")
+  distributionBatches            DistributionBatch[]       @relation("DistributionBatchOfficer")
+  distributions                  TicketIssuance[]          @relation("TicketIssuanceDistributedBy")
+  handoversGiven                 TicketHandover[]          @relation("HandoverFromOfficer")
+  handoversReceived              TicketHandover[]          @relation("HandoverToOfficer")
+  returnsReturned                TicketReturn[]            @relation("ReturnedByUser")
+  returnsReceived                TicketReturn[]            @relation("ReceivedByUser")
+  auditEvents                    AuditEvent[]              @relation("AuditEventUser")
+  importJobs                     ImportJob[]               @relation("ImportJobCreatedBy")
+  exportJobs                     ExportJob[]               @relation("ExportJobCreatedBy")
+  notificationLogs               NotificationLog[]
+  sessionTokens                  SessionToken[]
+  gateScans                      GateScan[]
+  personRecord                   Person?                   @relation("PersonUser")
+  guardianOf                     PersonGuardian[]          @relation("PersonGuardianUser")
+  nominatedRows                  Nomination[]              @relation("NominationNominatedBy")
+  eligibilityDecided             EligibilityCheck[]        @relation("EligibilityCheckBy")
+  assessmentRows                 Assessment[]              @relation("AssessmentAssessor")
+  recusalRows                    Recusal[]                 @relation("RecusalSelector")
+  selectionDecided               Selection[]               @relation("SelectionDecidedBy")
+  squadPublished                 Squad[]                   @relation("SquadPublishedBy")
+  squadHandovers                 SquadHandover[]           @relation("SquadHandoverManager")
+  signedScorecards               Scorecard[]               @relation("ScorecardSignedOffBy")
+  raisedQuestions                ReviewQuestion[]          @relation("ReviewQuestionRaisedBy")
+  reviewResponses                ReviewResponse[]          @relation("ReviewResponseResponder")
+  transferDecisions              PlayerTransfer[]          @relation("TransferDecidedBy")
+  registrationActions            RegistrationAction[]      @relation("RegistrationActionActor")
+  registrationEligibilityDecided RegistrationEligibility[] @relation("RegistrationEligibilityBy")
+  passwordResetTokens            PasswordResetToken[]
+  skillBaselines                 SkillBaseline[]           @relation("SkillBaselineRecorder")
+  developmentPlans               DevelopmentPlan[]         @relation("DevelopmentPlanCreator")
+  developmentReviews             DevelopmentReview[]       @relation("DevelopmentReviewReviewer")
+  efilesAsCustodian              EFile[]                   @relation("EFileCustodian")
+  efileNotesAsAuthor             EFileNote[]               @relation("EFileNoteAuthor")
+  efileMovementsAsMover          EFileMovement[]           @relation("EFileMover")
+  venueInspectionsAsInspector    VenueInspection[]         @relation("VenueInspectionInspector")
 
   @@index([tenantId])
-
-  roleAssignments       RoleAssignment[]    @relation("RoleAssignmentUser")
-  assignedRoles         RoleAssignment[]    @relation("RoleAssignmentAssignedBy")
-  positionAppointments  PositionAppointment[] @relation("PositionAppointmentUser")
-  authorisedAppointments PositionAppointment[] @relation("PositionAppointmentAuthoriser")
-  ownedDocuments        Document[]           @relation("DocumentOwner")
-  uploadedVersions      DocumentVersion[]    @relation("DocumentVersionUploader")
-  createdRequests       Request[]           @relation("RequestCreatedBy")
-  assignedRequests      Request[]           @relation("RequestAssignedTo")
-  administeredMatches   Match[]             @relation("MatchAdministrator")
-  ownedQuotas           QuotaPool[]         @relation("QuotaOwner")
-  requestComments       RequestComment[]
-  requestReminders      RequestReminder[]
-  assignedApprovalSteps ApprovalStep[]      @relation("ApprovalStepAssignedTo")
-  approvalDecisions     ApprovalDecision[]
-  allocations           Allocation[]        @relation("AllocationOfficer")
-  distributionBatches   DistributionBatch[] @relation("DistributionBatchOfficer")
-  distributions         TicketIssuance[]    @relation("TicketIssuanceDistributedBy")
-  handoversGiven        TicketHandover[]    @relation("HandoverFromOfficer")
-  handoversReceived     TicketHandover[]    @relation("HandoverToOfficer")
-  returnsReturned       TicketReturn[]      @relation("ReturnedByUser")
-  returnsReceived       TicketReturn[]      @relation("ReceivedByUser")
-  auditEvents           AuditEvent[]        @relation("AuditEventUser")
-  importJobs            ImportJob[]         @relation("ImportJobCreatedBy")
-  exportJobs            ExportJob[]         @relation("ExportJobCreatedBy")
-  notificationLogs      NotificationLog[]
-  sessionTokens         SessionToken[]
-  gateScans             GateScan[]
-  personRecord          Person?              @relation("PersonUser")
-  guardianOf            PersonGuardian[]     @relation("PersonGuardianUser")
-  nominatedRows         Nomination[]         @relation("NominationNominatedBy")
-  eligibilityDecided    EligibilityCheck[]   @relation("EligibilityCheckBy")
-  assessmentRows        Assessment[]         @relation("AssessmentAssessor")
-  recusalRows           Recusal[]            @relation("RecusalSelector")
-  selectionDecided      Selection[]          @relation("SelectionDecidedBy")
-  squadPublished        Squad[]              @relation("SquadPublishedBy")
-  squadHandovers        SquadHandover[]      @relation("SquadHandoverManager")
-  signedScorecards      Scorecard[]          @relation("ScorecardSignedOffBy")
-  raisedQuestions       ReviewQuestion[]     @relation("ReviewQuestionRaisedBy")
-  reviewResponses       ReviewResponse[]     @relation("ReviewResponseResponder")
-  transferDecisions     PlayerTransfer[]     @relation("TransferDecidedBy")
-  registrationActions   RegistrationAction[] @relation("RegistrationActionActor")
-  registrationEligibilityDecided RegistrationEligibility[] @relation("RegistrationEligibilityBy")
-  passwordResetTokens PasswordResetToken[]
-  skillBaselines        SkillBaseline[]     @relation("SkillBaselineRecorder")
-  developmentPlans      DevelopmentPlan[]   @relation("DevelopmentPlanCreator")
-  developmentReviews    DevelopmentReview[] @relation("DevelopmentReviewReviewer")
-  efilesAsCustodian      EFile[]          @relation("EFileCustodian")
-  efileNotesAsAuthor      EFileNote[]       @relation("EFileNoteAuthor")
-  efileMovementsAsMover    EFileMovement[]   @relation("EFileMover")
-  venueInspectionsAsInspector VenueInspection[] @relation("VenueInspectionInspector")
-
   @@index([email])
   @@index([mobileNumber])
   @@index([isActive])
@@ -656,14 +657,14 @@ model Venue {
   updatedAt   DateTime @updatedAt()
   tenantId    String
 
-  @@index([tenantId])
-
   matches Match[]
-  zones VenueZone[]
+  zones   VenueZone[]
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("VenueTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant  Tenant      @relation("VenueTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, name])
   @@unique([tenantId, id])
+  @@index([tenantId])
 }
 
 model Match {
@@ -690,8 +691,6 @@ model Match {
   updatedAt               DateTime  @updatedAt()
   tenantId                String
 
-  @@index([tenantId])
-
   venue               Venue               @relation(fields: [tenantId, venueId], references: [tenantId, id])
   matchAdmin          User?               @relation("MatchAdministrator", fields: [matchAdminId], references: [id], onDelete: SetNull)
   clonedFrom          Match?              @relation("MatchClone", fields: [tenantId, clonedFromMatchId], references: [tenantId, id], onDelete: SetNull)
@@ -713,11 +712,13 @@ model Match {
   gateScans           GateScan[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("MatchTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("MatchTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([matchDate])
   @@index([status])
   @@index([venueId])
-  @@unique([tenantId, id])
 }
 
 model MatchSession {
@@ -731,16 +732,16 @@ model MatchSession {
   createdAt   DateTime @default(now())
   tenantId    String
 
-  @@index([tenantId])
-
   match            Match            @relation(fields: [tenantId, matchId], references: [tenantId, id], onDelete: Cascade)
   ticketValidities TicketValidity[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("MatchSessionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("MatchSessionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([matchId, sessionName])
-  @@index([matchId, sessionDate])
   @@unique([tenantId, id])
+  @@index([tenantId])
+  @@index([matchId, sessionDate])
 }
 
 // ============================================
@@ -754,15 +755,15 @@ model TicketValidity {
   isValid          Boolean @default(true)
   tenantId         String
 
-  @@index([tenantId])
-
   ticketCategory TicketCategory @relation(fields: [tenantId, ticketCategoryId], references: [tenantId, id], onDelete: Cascade)
   matchSession   MatchSession   @relation(fields: [tenantId, matchSessionId], references: [tenantId, id], onDelete: Cascade)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("TicketValidityTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("TicketValidityTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([ticketCategoryId, matchSessionId])
   @@unique([tenantId, id])
+  @@index([tenantId])
 }
 
 // ============================================
@@ -782,19 +783,19 @@ model Organisation {
   updatedAt   DateTime @updatedAt()
   tenantId    String
 
-  @@index([tenantId])
-
   parentOrg  Organisation?  @relation("OrgHierarchy", fields: [tenantId, parentOrgId], references: [tenantId, id])
   childOrgs  Organisation[] @relation("OrgHierarchy")
   requesters Requester[]
   quotaPool  QuotaPool?     @relation("OrgQuotaPool", fields: [tenantId, quotaPoolId], references: [tenantId, id], onDelete: SetNull)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("OrganisationTenant", fields: [tenantId], references: [id], onDelete: Restrict)
-  @@index([category])
-  @@index([parentOrgId])
+  tenant Tenant @relation("OrganisationTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, name])
   @@unique([tenantId, id])
+  @@index([tenantId])
+  @@index([category])
+  @@index([parentOrgId])
 }
 
 model Requester {
@@ -813,21 +814,21 @@ model Requester {
   isActive            Boolean  @default(true)
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt()
-  tenantId              String
-
-  @@index([tenantId])
+  tenantId            String
 
   organisation Organisation? @relation(fields: [tenantId, organisationId], references: [tenantId, id], onDelete: SetNull)
   requests     Request[]
   requestItems RequestItem[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("RequesterTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("RequesterTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([mobileNumber, organisationId])
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([mobileNumber])
   @@index([organisationId])
   @@index([requesterCategory])
-  @@unique([tenantId, id])
 }
 
 model RequesterMergeLog {
@@ -839,13 +840,13 @@ model RequesterMergeLog {
   reason            String
   tenantId          String
 
-  @@index([tenantId])
-
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("RequesterMergeLogTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("RequesterMergeLogTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([sourceRequesterId])
   @@index([targetRequesterId])
-  @@unique([tenantId, id])
 }
 
 // ============================================
@@ -866,13 +867,13 @@ model QuotaTemplate {
   updatedAt   DateTime @updatedAt()
   tenantId    String
 
-  @@index([tenantId])
-
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("QuotaTemplateTenant", fields: [tenantId], references: [id], onDelete: Restrict)
-  @@index([isActive])
+  tenant Tenant @relation("QuotaTemplateTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, name])
   @@unique([tenantId, id])
+  @@index([tenantId])
+  @@index([isActive])
 }
 
 model TicketCategory {
@@ -889,8 +890,6 @@ model TicketCategory {
   updatedAt   DateTime @updatedAt()
   tenantId    String
 
-  @@index([tenantId])
-
   match            Match             @relation(fields: [tenantId, matchId], references: [tenantId, id], onDelete: Cascade)
   inventoryPools   InventoryPool[]
   requestItems     RequestItem[]
@@ -900,48 +899,48 @@ model TicketCategory {
   ticketValidities TicketValidity[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("TicketCategoryTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("TicketCategoryTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([matchId, name])
-  @@index([matchId])
   @@unique([tenantId, id])
+  @@index([tenantId])
+  @@index([matchId])
 }
 
 model InventoryPool {
-  id                String   @id @default(cuid())
-  matchId           String
-  ticketCategoryId  String
-  standName         String
-  blockName         String?
-  gateName          String?
-  rowStart          String?
-  rowEnd            String?
-  seatStart         Int?
-  seatEnd           Int?
-  ticketFormat      String   @default("PHYSICAL")
-  faceValue         Decimal? @db.Decimal(10, 2)
+  id                    String   @id @default(cuid())
+  matchId               String
+  ticketCategoryId      String
+  standName             String
+  blockName             String?
+  gateName              String?
+  rowStart              String?
+  rowEnd                String?
+  seatStart             Int?
+  seatEnd               Int?
+  ticketFormat          String   @default("PHYSICAL")
+  faceValue             Decimal? @db.Decimal(10, 2)
   // How tickets in this pool are provided: COMPLIMENTARY (GST set-off), PURCHASE, or MIXED.
-  ticketPurpose     String   @default("COMPLIMENTARY")
+  ticketPurpose         String   @default("COMPLIMENTARY")
   // Split quantities used when ticketPurpose is MIXED; otherwise computed from counters.
-  complimentaryQuantity Int @default(0)
-  purchaseQuantity      Int @default(0)
+  complimentaryQuantity Int      @default(0)
+  purchaseQuantity      Int      @default(0)
   // For suites: price is per suite box, not per seat.
-  pricingUnit       String   @default("PER_SEAT")
-  pricingCategory   String?
-  totalQuantity     Int      @default(0)
-  reservedQuantity  Int      @default(0)
-  availableQuantity Int      @default(0)
-  allocatedQuantity Int      @default(0)
-  issuedQuantity    Int      @default(0)
-  returnedQuantity  Int      @default(0)
-  voidQuantity      Int      @default(0)
-  isQuotaPool       Boolean  @default(false)
-  quotaPoolId       String?
-  notes             String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt()
-  tenantId          String
-
-  @@index([tenantId])
+  pricingUnit           String   @default("PER_SEAT")
+  pricingCategory       String?
+  totalQuantity         Int      @default(0)
+  reservedQuantity      Int      @default(0)
+  availableQuantity     Int      @default(0)
+  allocatedQuantity     Int      @default(0)
+  issuedQuantity        Int      @default(0)
+  returnedQuantity      Int      @default(0)
+  voidQuantity          Int      @default(0)
+  isQuotaPool           Boolean  @default(false)
+  quotaPoolId           String?
+  notes                 String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt()
+  tenantId              String
 
   match          Match            @relation(fields: [tenantId, matchId], references: [tenantId, id], onDelete: Cascade)
   ticketCategory TicketCategory   @relation(fields: [tenantId, ticketCategoryId], references: [tenantId, id], onDelete: Cascade)
@@ -950,10 +949,12 @@ model InventoryPool {
   allocations    AllocationItem[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("InventoryPoolTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("InventoryPoolTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([matchId, ticketCategoryId])
   @@index([quotaPoolId])
-  @@unique([tenantId, id])
 }
 
 model TicketSerial {
@@ -972,17 +973,17 @@ model TicketSerial {
   updatedAt       DateTime  @updatedAt()
   tenantId        String
 
-  @@index([tenantId])
-
   inventoryPool InventoryPool @relation(fields: [tenantId, inventoryPoolId], references: [tenantId, id], onDelete: Cascade)
   gateScans     GateScan[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("TicketSerialTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("TicketSerialTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([inventoryPoolId, serialNumber])
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([serialNumber])
   @@index([status])
-  @@unique([tenantId, id])
 }
 
 // ============================================
@@ -1002,9 +1003,7 @@ model QuotaPool {
   isActive         Boolean  @default(true)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt()
-  tenantId           String
-
-  @@index([tenantId])
+  tenantId         String
 
   match              Match             @relation(fields: [tenantId, matchId], references: [tenantId, id], onDelete: Cascade)
   owner              User?             @relation("QuotaOwner", fields: [ownerId], references: [id], onDelete: SetNull)
@@ -1018,11 +1017,13 @@ model QuotaPool {
   organisations      Organisation[]    @relation("OrgQuotaPool")
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("QuotaPoolTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("QuotaPoolTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([matchId, name])
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([matchId])
   @@index([ownerId])
-  @@unique([tenantId, id])
 }
 
 model QuotaAllocation {
@@ -1035,16 +1036,16 @@ model QuotaAllocation {
   updatedAt         DateTime @updatedAt()
   tenantId          String
 
-  @@index([tenantId])
-
   quotaPool      QuotaPool      @relation(fields: [tenantId, quotaPoolId], references: [tenantId, id], onDelete: Cascade)
   ticketCategory TicketCategory @relation(fields: [tenantId, ticketCategoryId], references: [tenantId, id], onDelete: Cascade)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("QuotaAllocationTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("QuotaAllocationTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([quotaPoolId, ticketCategoryId])
-  @@index([quotaPoolId])
   @@unique([tenantId, id])
+  @@index([tenantId])
+  @@index([quotaPoolId])
 }
 
 model QuotaTransfer {
@@ -1062,17 +1063,17 @@ model QuotaTransfer {
   updatedAt        DateTime  @updatedAt()
   tenantId         String
 
-  @@index([tenantId])
-
   fromQuota      QuotaPool      @relation("FromQuota", fields: [tenantId, fromQuotaId], references: [tenantId, id], onDelete: Cascade)
   toQuota        QuotaPool      @relation("ToQuota", fields: [tenantId, toQuotaId], references: [tenantId, id], onDelete: Cascade)
   ticketCategory TicketCategory @relation(fields: [tenantId, ticketCategoryId], references: [tenantId, id], onDelete: Cascade)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("QuotaTransferTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("QuotaTransferTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([fromQuotaId, status])
   @@index([toQuotaId, status])
-  @@unique([tenantId, id])
 }
 
 // ============================================
@@ -1112,8 +1113,6 @@ model Request {
   updatedAt              DateTime  @updatedAt()
   tenantId               String
 
-  @@index([tenantId])
-
   match             Match               @relation(fields: [tenantId, matchId], references: [tenantId, id], onDelete: Cascade)
   requester         Requester           @relation(fields: [tenantId, requesterId], references: [tenantId, id], onDelete: Cascade)
   createdBy         User                @relation("RequestCreatedBy", fields: [createdById], references: [id])
@@ -1128,14 +1127,16 @@ model Request {
   reminders         RequestReminder[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("RequestTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("RequestTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([matchId, status])
   @@index([requesterId])
   @@index([requestNumber])
   @@index([createdById])
   @@index([assignedToId])
   @@index([submittedAt])
-  @@unique([tenantId, id])
 }
 
 model RequestItem {
@@ -1156,8 +1157,6 @@ model RequestItem {
   updatedAt         DateTime @updatedAt()
   tenantId          String
 
-  @@index([tenantId])
-
   request           Request            @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Cascade)
   requester         Requester?         @relation(fields: [tenantId, requesterId], references: [tenantId, id], onDelete: SetNull)
   ticketCategory    TicketCategory     @relation(fields: [tenantId, ticketCategoryId], references: [tenantId, id], onDelete: Cascade)
@@ -1166,10 +1165,12 @@ model RequestItem {
   issuances         TicketIssuance[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("RequestItemTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("RequestItemTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([requestId])
   @@index([ticketCategoryId])
-  @@unique([tenantId, id])
 }
 
 model RequestAttachment {
@@ -1186,14 +1187,14 @@ model RequestAttachment {
   createdAt      DateTime @default(now())
   tenantId       String
 
-  @@index([tenantId])
-
   request Request @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Cascade)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("RequestAttachmentTenant", fields: [tenantId], references: [id], onDelete: Restrict)
-  @@index([requestId])
+  tenant Tenant @relation("RequestAttachmentTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId])
+  @@index([requestId])
 }
 
 model RequestComment {
@@ -1206,15 +1207,15 @@ model RequestComment {
   updatedAt  DateTime @updatedAt()
   tenantId   String
 
-  @@index([tenantId])
-
   request Request @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Cascade)
   author  User    @relation(fields: [authorId], references: [id])
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("RequestCommentTenant", fields: [tenantId], references: [id], onDelete: Restrict)
-  @@index([requestId])
+  tenant Tenant @relation("RequestCommentTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId])
+  @@index([requestId])
 }
 
 model RequestReminder {
@@ -1229,16 +1230,16 @@ model RequestReminder {
   createdAt   DateTime  @default(now())
   tenantId    String
 
-  @@index([tenantId])
-
   request Request @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Cascade)
   user    User    @relation(fields: [userId], references: [id])
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("RequestReminderTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("RequestReminderTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([requestId])
   @@index([userId, remindAt])
-  @@unique([tenantId, id])
 }
 
 // ============================================
@@ -1256,14 +1257,14 @@ model ApprovalWorkflow {
   updatedAt   DateTime @updatedAt()
   tenantId    String
 
-  @@index([tenantId])
-
   match         Match                    @relation(fields: [tenantId, matchId], references: [tenantId, id], onDelete: Cascade)
   steps         ApprovalStepDefinition[]
   approvalSteps ApprovalStep[]           @relation("ApprovalWorkflowSteps")
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("ApprovalWorkflowTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant        Tenant                   @relation("ApprovalWorkflowTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId])
 }
 
 model ApprovalStepDefinition {
@@ -1289,16 +1290,16 @@ model ApprovalStepDefinition {
   updatedAt                   DateTime @updatedAt()
   tenantId                    String
 
-  @@index([tenantId])
-
   workflow      ApprovalWorkflow @relation(fields: [tenantId, workflowId], references: [tenantId, id], onDelete: Cascade)
   approverRole  Role?            @relation(fields: [approverRoleId], references: [id], onDelete: SetNull)
   approvalSteps ApprovalStep[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("ApprovalStepDefinitionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
-  @@index([workflowId, stepOrder])
+  tenant Tenant @relation("ApprovalStepDefinitionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId])
+  @@index([workflowId, stepOrder])
 }
 
 model ApprovalStep {
@@ -1318,8 +1319,6 @@ model ApprovalStep {
   updatedAt        DateTime  @updatedAt()
   tenantId         String
 
-  @@index([tenantId])
-
   request        Request                @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Cascade)
   workflow       ApprovalWorkflow       @relation("ApprovalWorkflowSteps", fields: [tenantId, workflowId], references: [tenantId, id], onDelete: Cascade)
   stepDefinition ApprovalStepDefinition @relation(fields: [tenantId, stepDefinitionId], references: [tenantId, id], onDelete: Cascade)
@@ -1328,10 +1327,12 @@ model ApprovalStep {
   decisions      ApprovalDecision[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("ApprovalStepTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("ApprovalStepTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([requestId, stepOrder])
   @@index([assignedToId, status])
-  @@unique([tenantId, id])
 }
 
 model ApprovalDecision {
@@ -1353,19 +1354,19 @@ model ApprovalDecision {
   createdAt           DateTime @default(now())
   tenantId            String
 
-  @@index([tenantId])
-
   step        ApprovalStep @relation(fields: [tenantId, stepId], references: [tenantId, id], onDelete: Cascade)
   request     Request      @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Cascade)
   requestItem RequestItem? @relation(fields: [tenantId, requestItemId], references: [tenantId, id], onDelete: SetNull)
   decidedBy   User         @relation(fields: [decidedById], references: [id])
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("ApprovalDecisionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("ApprovalDecisionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([stepId])
   @@index([requestId])
   @@index([decidedById])
-  @@unique([tenantId, id])
 }
 
 // ============================================
@@ -1389,20 +1390,20 @@ model Allocation {
   updatedAt        DateTime  @updatedAt()
   tenantId         String
 
-  @@index([tenantId])
-
   match   Match            @relation(fields: [tenantId, matchId], references: [tenantId, id], onDelete: Cascade)
   request Request          @relation(fields: [tenantId, requestId], references: [tenantId, id], onDelete: Cascade)
   officer User             @relation("AllocationOfficer", fields: [officerId], references: [id])
   items   AllocationItem[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("AllocationTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("AllocationTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([matchId, status])
   @@index([requestId])
   @@index([officerId])
   @@index([allocationNumber])
-  @@unique([tenantId, id])
 }
 
 model AllocationItem {
@@ -1428,8 +1429,6 @@ model AllocationItem {
   updatedAt        DateTime  @updatedAt()
   tenantId         String
 
-  @@index([tenantId])
-
   allocation     Allocation       @relation(fields: [tenantId, allocationId], references: [tenantId, id], onDelete: Cascade)
   requestItem    RequestItem      @relation(fields: [tenantId, requestItemId], references: [tenantId, id], onDelete: Cascade)
   inventoryPool  InventoryPool    @relation(fields: [tenantId, inventoryPoolId], references: [tenantId, id], onDelete: Cascade)
@@ -1438,11 +1437,13 @@ model AllocationItem {
   issuances      TicketIssuance[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("AllocationItemTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("AllocationItemTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([allocationId])
   @@index([requestItemId])
   @@index([inventoryPoolId, status])
-  @@unique([tenantId, id])
 }
 
 // ============================================
@@ -1467,18 +1468,18 @@ model DistributionBatch {
   updatedAt          DateTime  @updatedAt()
   tenantId           String
 
-  @@index([tenantId])
-
   match     Match            @relation(fields: [tenantId, matchId], references: [tenantId, id], onDelete: Cascade)
   officer   User?            @relation("DistributionBatchOfficer", fields: [officerId], references: [id], onDelete: SetNull)
   issuances TicketIssuance[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("DistributionBatchTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("DistributionBatchTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([matchId, status])
   @@index([officerId])
   @@index([batchNumber])
-  @@unique([tenantId, id])
 }
 
 model TicketIssuance {
@@ -1513,8 +1514,6 @@ model TicketIssuance {
   updatedAt          DateTime  @updatedAt()
   tenantId           String
 
-  @@index([tenantId])
-
   batch          DistributionBatch? @relation(fields: [tenantId, batchId], references: [tenantId, id], onDelete: SetNull)
   allocationItem AllocationItem     @relation(fields: [tenantId, allocationItemId], references: [tenantId, id], onDelete: Cascade)
   match          Match              @relation(fields: [tenantId, matchId], references: [tenantId, id], onDelete: Cascade)
@@ -1524,14 +1523,16 @@ model TicketIssuance {
   returns        TicketReturn[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("TicketIssuanceTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("TicketIssuanceTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([batchId])
   @@index([allocationItemId])
   @@index([matchId, status])
   @@index([requestId])
   @@index([issuanceNumber])
   @@index([recipientMobile])
-  @@unique([tenantId, id])
 }
 
 model TicketHandover {
@@ -1555,19 +1556,19 @@ model TicketHandover {
   updatedAt        DateTime  @updatedAt()
   tenantId         String
 
-  @@index([tenantId])
-
   fromOfficer User? @relation("HandoverFromOfficer", fields: [fromOfficerId], references: [id], onDelete: SetNull)
   toOfficer   User? @relation("HandoverToOfficer", fields: [toOfficerId], references: [id], onDelete: SetNull)
   match       Match @relation(fields: [tenantId, matchId], references: [tenantId, id], onDelete: Cascade)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("TicketHandoverTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("TicketHandoverTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([fromOfficerId])
   @@index([toOfficerId])
   @@index([matchId])
   @@index([handoverNumber])
-  @@unique([tenantId, id])
 }
 
 model TicketReturn {
@@ -1587,18 +1588,18 @@ model TicketReturn {
   createdAt     DateTime  @default(now())
   tenantId      String
 
-  @@index([tenantId])
-
   issuance   TicketIssuance @relation(fields: [tenantId, issuanceId], references: [tenantId, id], onDelete: Cascade)
   returnedBy User?          @relation("ReturnedByUser", fields: [returnedById], references: [id], onDelete: SetNull)
   receivedBy User?          @relation("ReceivedByUser", fields: [receivedById], references: [id], onDelete: SetNull)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("TicketReturnTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("TicketReturnTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([issuanceId])
   @@index([returnedById])
   @@index([receivedById])
-  @@unique([tenantId, id])
 }
 
 // ============================================
@@ -1606,33 +1607,33 @@ model TicketReturn {
 // ============================================
 
 model GateScan {
-  id            String    @id @default(cuid())
-  scanNumber    String    @unique
-  matchId       String
-  serialId      String?
-  scannedById   String
-  scannedAt     DateTime  @default(now())
-  result        String    // VALID | INVALID | ALREADY_SCANNED | VOIDED | WRONG_MATCH | MALFORMED | NOT_FOUND
-  deviceInfo    String?
-  location      String?
-  notes         String?
-  rawPayload    String?
-  createdAt     DateTime  @default(now())
-  tenantId      String
-
-  @@index([tenantId])
+  id          String   @id @default(cuid())
+  scanNumber  String   @unique
+  matchId     String
+  serialId    String?
+  scannedById String
+  scannedAt   DateTime @default(now())
+  result      String // VALID | INVALID | ALREADY_SCANNED | VOIDED | WRONG_MATCH | MALFORMED | NOT_FOUND
+  deviceInfo  String?
+  location    String?
+  notes       String?
+  rawPayload  String?
+  createdAt   DateTime @default(now())
+  tenantId    String
 
   match     Match         @relation(fields: [tenantId, matchId], references: [tenantId, id], onDelete: Cascade)
   serial    TicketSerial? @relation(fields: [tenantId, serialId], references: [tenantId, id], onDelete: SetNull)
   scannedBy User          @relation(fields: [scannedById], references: [id], onDelete: Cascade)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("GateScanTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("GateScanTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([matchId, scannedAt])
   @@index([serialId])
   @@index([scannedById])
   @@index([result])
-  @@unique([tenantId, id])
 }
 
 // ============================================
@@ -1653,13 +1654,13 @@ model NotificationTemplate {
   updatedAt DateTime @updatedAt()
   tenantId  String
 
-  @@index([tenantId])
-
-  logs NotificationLog[]
+  logs   NotificationLog[]
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("NotificationTemplateTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant            @relation("NotificationTemplateTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, key])
   @@unique([tenantId, id])
+  @@index([tenantId])
 }
 
 model NotificationLog {
@@ -1679,17 +1680,17 @@ model NotificationLog {
   createdAt    DateTime  @default(now())
   tenantId     String
 
-  @@index([tenantId])
-
   template  NotificationTemplate? @relation(fields: [tenantId, templateId], references: [tenantId, id])
   recipient User                  @relation(fields: [recipientId], references: [id])
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("NotificationLogTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("NotificationLogTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([recipientId, status])
   @@index([templateId])
   @@index([createdAt])
-  @@unique([tenantId, id])
 }
 
 // ============================================
@@ -1718,18 +1719,18 @@ model ImportJob {
   updatedAt     DateTime  @updatedAt()
   tenantId      String
 
-  @@index([tenantId])
-
   match   Match?      @relation(fields: [tenantId, matchId], references: [tenantId, id], onDelete: SetNull)
   creator User?       @relation("ImportJobCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   rows    ImportRow[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("ImportJobTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("ImportJobTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([matchId, status])
   @@index([createdById])
   @@index([jobNumber])
-  @@unique([tenantId, id])
 }
 
 model ImportRow {
@@ -1744,15 +1745,15 @@ model ImportRow {
   createdAt   DateTime @default(now())
   tenantId    String
 
-  @@index([tenantId])
-
   importJob ImportJob @relation(fields: [tenantId, importJobId], references: [tenantId, id], onDelete: Cascade)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("ImportRowTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("ImportRowTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([importJobId, rowNumber])
   @@index([importJobId, status])
-  @@unique([tenantId, id])
 }
 
 model ExportJob {
@@ -1773,17 +1774,17 @@ model ExportJob {
   updatedAt    DateTime @updatedAt()
   tenantId     String
 
-  @@index([tenantId])
-
   match   Match? @relation(fields: [tenantId, matchId], references: [tenantId, id], onDelete: SetNull)
   creator User?  @relation("ExportJobCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("ExportJobTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("ExportJobTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([matchId, status])
   @@index([createdById])
   @@index([jobNumber])
-  @@unique([tenantId, id])
 }
 
 // ============================================
@@ -1814,18 +1815,17 @@ model AuditEvent {
   /// must also record what the platform itself did. Never null for a tenant user's action.
   tenantId      String?
 
-  @@index([tenantId])
-
   match Match? @relation(fields: [tenantId, matchId], references: [tenantId, id])
   user  User?  @relation("AuditEventUser", fields: [userId], references: [id])
 
+  @@unique([tenantId, id])
+  @@index([tenantId])
   @@index([matchId, createdAt])
   @@index([entityType, entityId])
   @@index([userId, createdAt])
   @@index([action, createdAt])
   @@index([correlationId])
   @@index([eventId])
-  @@unique([tenantId, id])
 }
 
 model SystemSetting {
@@ -1841,13 +1841,13 @@ model SystemSetting {
   updatedAt   DateTime @updatedAt()
   tenantId    String
 
-  @@index([tenantId])
-
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant                Tenant   @relation("SystemSettingTenant", fields: [tenantId], references: [id], onDelete: Restrict)
-  @@index([isPublic])
+  tenant Tenant @relation("SystemSettingTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, key])
   @@unique([tenantId, id])
+  @@index([tenantId])
+  @@index([isPublic])
 }
 
 // ============================================
@@ -1859,47 +1859,48 @@ model SystemSetting {
 /// here, and evidence links to Document by subjectType="PERSON". The public export of a squad
 /// never includes this person's date of birth or contact details.
 model Person {
-  id               String    @id @default(cuid())
-  fullName         String
-  nameVariants     String[]  @default([])
-  dateOfBirth      DateTime?
-  playingRoles     String[]  @default([])
-  battingHand      String?
-  bowlingStyle     String?
-  homeDistrict     String?
+  id                 String    @id @default(cuid())
+  fullName           String
+  nameVariants       String[]  @default([])
+  dateOfBirth        DateTime?
+  playingRoles       String[]  @default([])
+  battingHand        String?
+  bowlingStyle       String?
+  homeDistrict       String?
   contactPermissions Json?
   /// UNVERIFIED | IN_REVIEW | VERIFIED
-  verificationStatus String  @default("UNVERIFIED")
+  verificationStatus String    @default("UNVERIFIED")
   /// The optional login for this person. Null for a player or guardian without an account.
-  userId           String?   @unique
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-  tenantId         String
+  userId             String?   @unique
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  tenantId           String
 
-  @@index([tenantId, fullName])
-  @@index([tenantId, verificationStatus])
-
-  user             User?        @relation("PersonUser", fields: [userId], references: [id], onDelete: SetNull)
-  guardians        PersonGuardian[]
-  nominations      Nomination[]
-  recusals         Recusal[]
-  squadMembers     SquadMember[]
-  registrations    PlayerRegistration[]
-  transfers        PlayerTransfer[]
-  officialRecords  Official[]
-  battingLines     BattingLine[]
-  bowlingLines     BowlingLine[]
-  fieldingLines    FieldingLine[]
-  reviewQuestions  ReviewQuestion[] @relation("ReviewQuestionPerson")
-  reviewAlternatives ReviewQuestion[] @relation("ReviewQuestionAlternative")
-  cohortMembers    CohortMember[]
-  attendance       SessionAttendance[]
-  skillBaselines   SkillBaseline[]
-  developmentPlans DevelopmentPlan[]
+  user               User?                @relation("PersonUser", fields: [userId], references: [id], onDelete: SetNull)
+  guardians          PersonGuardian[]
+  nominations        Nomination[]
+  recusals           Recusal[]
+  squadMembers       SquadMember[]
+  registrations      PlayerRegistration[]
+  transfers          PlayerTransfer[]
+  officialRecords    Official[]
+  battingLines       BattingLine[]
+  bowlingLines       BowlingLine[]
+  fieldingLines      FieldingLine[]
+  reviewQuestions    ReviewQuestion[]     @relation("ReviewQuestionPerson")
+  reviewAlternatives ReviewQuestion[]     @relation("ReviewQuestionAlternative")
+  cohortMembers      CohortMember[]
+  attendance         SessionAttendance[]
+  skillBaselines     SkillBaseline[]
+  developmentPlans   DevelopmentPlan[]
+  memberships        PersonMembership[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant           Tenant       @relation("PersonTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("PersonTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, fullName])
+  @@index([tenantId, verificationStatus])
 }
 
 /// A guardian's access to one linked player. Access is limited to this player alone, never the
@@ -1914,21 +1915,21 @@ model PersonGuardian {
   createdAt    DateTime @default(now())
   tenantId     String
 
-  @@unique([tenantId, personId, userId])
-  @@index([tenantId, userId])
-
-  person       Person   @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
-  guardian     User     @relation("PersonGuardianUser", fields: [userId], references: [id], onDelete: Cascade)
+  person   Person @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
+  guardian User   @relation("PersonGuardianUser", fields: [userId], references: [id], onDelete: Cascade)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant   @relation("PersonGuardianTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("PersonGuardianTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, personId, userId])
   @@unique([tenantId, id])
+  @@index([tenantId, userId])
 }
 
 /// A season, e.g. the U19 2026-27 season, with its eligibility rule. Nomination, assessment,
 /// selection and squad all hang off this.
 model Season {
-  id              String   @id @default(cuid())
+  id              String    @id @default(cuid())
   code            String
   name            String
   /// e.g. "U19", "U16", "Senior"
@@ -1938,56 +1939,56 @@ model Season {
   endsOn          DateTime?
   /// The rule a registrar verifies eligibility against, versioned as structured data.
   eligibilityRule Json?
-  isActive        Boolean  @default(true)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
   tenantId        String
 
-  @@unique([tenantId, code])
-  @@index([tenantId, category])
-
-  nominations      Nomination[]
-  selections       Selection[]
-  squads           Squad[]
-  editions         Edition[]
-  registrations    PlayerRegistration[]
-  cohorts          AcademyCohort[]
+  nominations   Nomination[]
+  selections    Selection[]
+  squads        Squad[]
+  editions      Edition[]
+  registrations PlayerRegistration[]
+  cohorts       AcademyCohort[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant           Tenant   @relation("SeasonTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("SeasonTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, code])
   @@unique([tenantId, id])
+  @@index([tenantId, category])
 }
 
 /// A district's nomination of a person into a season. One nomination per person per season per
 /// district. A registrar reviews the proof, requests a replacement if unreadable, then verifies
 /// eligibility against the season rule.
 model Nomination {
-  id           String   @id @default(cuid())
-  personId     String
-  seasonId     String
-  district     String
+  id            String   @id @default(cuid())
+  personId      String
+  seasonId      String
+  district      String
   nominatedById String
   /// DRAFT | SUBMITTED | UNDER_REVIEW | ELIGIBLE | INELIGIBLE | WITHDRAWN
-  status       String   @default("SUBMITTED")
-  notes        String?
-  submittedAt  DateTime @default(now())
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  tenantId     String
+  status        String   @default("SUBMITTED")
+  notes         String?
+  submittedAt   DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  tenantId      String
 
-  @@unique([tenantId, seasonId, personId, district])
-  @@index([tenantId, seasonId, status])
-  @@index([tenantId, personId])
-
-  person        Person        @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Restrict)
-  season        Season        @relation(fields: [tenantId, seasonId], references: [tenantId, id], onDelete: Restrict)
-  nominator     User          @relation("NominationNominatedBy", fields: [nominatedById], references: [id], onDelete: Restrict)
+  person            Person             @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Restrict)
+  season            Season             @relation(fields: [tenantId, seasonId], references: [tenantId, id], onDelete: Restrict)
+  nominator         User               @relation("NominationNominatedBy", fields: [nominatedById], references: [id], onDelete: Restrict)
   eligibilityChecks EligibilityCheck[]
-  assessments      Assessment[]
+  assessments       Assessment[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant        Tenant        @relation("NominationTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("NominationTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, seasonId, personId, district])
   @@unique([tenantId, id])
+  @@index([tenantId, seasonId, status])
+  @@index([tenantId, personId])
 }
 
 /// A registrar's eligibility decision on one nomination. A prior decision stays; a new check
@@ -2004,61 +2005,61 @@ model EligibilityCheck {
   checkedAt    DateTime @default(now())
   tenantId     String
 
-  @@index([tenantId, nominationId, checkedAt])
-
-  nomination    Nomination @relation(fields: [tenantId, nominationId], references: [tenantId, id], onDelete: Cascade)
-  registrar     User       @relation("EligibilityCheckBy", fields: [checkedById], references: [id], onDelete: Restrict)
+  nomination Nomination @relation(fields: [tenantId, nominationId], references: [tenantId, id], onDelete: Cascade)
+  registrar  User       @relation("EligibilityCheckBy", fields: [checkedById], references: [id], onDelete: Restrict)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant        Tenant     @relation("EligibilityCheckTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("EligibilityCheckTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, nominationId, checkedAt])
 }
 
 /// One assessor's independent observation of a nominated player. Missing observations show as
 /// unknown; scout opinion, verified match figures and the committee decision stay distinguishable.
 model Assessment {
-  id           String   @id @default(cuid())
-  nominationId String
-  assessorId   String
-  session      String?
-  conditions   String?
+  id            String   @id @default(cuid())
+  nominationId  String
+  assessorId    String
+  session       String?
+  conditions    String?
   /// The rubric version this observation was made against.
   rubricVersion String?
-  scale        String?
+  scale         String?
   /// Structured observations; missing keys are unknown, not zero.
-  observations Json?
+  observations  Json?
   /// Scout opinion, kept separate from the committee's decision.
-  opinion      String?
-  createdAt    DateTime @default(now())
-  tenantId     String
+  opinion       String?
+  createdAt     DateTime @default(now())
+  tenantId      String
 
-  @@index([tenantId, nominationId, assessorId])
-
-  nomination    Nomination @relation(fields: [tenantId, nominationId], references: [tenantId, id], onDelete: Cascade)
-  assessor      User       @relation("AssessmentAssessor", fields: [assessorId], references: [id], onDelete: Restrict)
+  nomination Nomination @relation(fields: [tenantId, nominationId], references: [tenantId, id], onDelete: Cascade)
+  assessor   User       @relation("AssessmentAssessor", fields: [assessorId], references: [id], onDelete: Restrict)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant        Tenant     @relation("AssessmentTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("AssessmentTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, nominationId, assessorId])
 }
 
 /// A selector's declared conflict for a player, so a conflicted selector cannot decide that
 /// player. Substitution resolves to an independent selector.
 model Recusal {
-  id           String   @id @default(cuid())
-  personId     String
-  selectorId   String
-  reason       String?
-  declaredAt   DateTime @default(now())
-  tenantId     String
+  id         String   @id @default(cuid())
+  personId   String
+  selectorId String
+  reason     String?
+  declaredAt DateTime @default(now())
+  tenantId   String
 
-  @@unique([tenantId, personId, selectorId])
-
-  person        Person   @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
-  selector      User     @relation("RecusalSelector", fields: [selectorId], references: [id], onDelete: Cascade)
+  person   Person @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
+  selector User   @relation("RecusalSelector", fields: [selectorId], references: [id], onDelete: Cascade)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant        Tenant   @relation("RecusalTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("RecusalTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, personId, selectorId])
   @@unique([tenantId, id])
 }
 
@@ -2066,95 +2067,95 @@ model Recusal {
 /// corrections create a new decision. The published squad fields are a projection; this row keeps
 /// selector comments private.
 model Selection {
-  id           String   @id @default(cuid())
-  seasonId     String
-  decidedById  String
+  id               String   @id @default(cuid())
+  seasonId         String
+  decidedById      String
   /// DRAFT | SIGNED
-  status       String   @default("SIGNED")
-  rationale    String?
+  status           String   @default("SIGNED")
+  rationale        String?
   /// Snapshot of eligibility and assessment evidence the committee saw, as a manifest.
   evidenceSnapshot Json?
-  decidedAt    DateTime @default(now())
-  tenantId     String
+  decidedAt        DateTime @default(now())
+  tenantId         String
 
-  @@index([tenantId, seasonId, decidedAt])
-
-  season        Season       @relation(fields: [tenantId, seasonId], references: [tenantId, id], onDelete: Restrict)
-  decider       User         @relation("SelectionDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
-  squads        Squad[]
+  season  Season  @relation(fields: [tenantId, seasonId], references: [tenantId, id], onDelete: Restrict)
+  decider User    @relation("SelectionDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  squads  Squad[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant        Tenant       @relation("SelectionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("SelectionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, seasonId, decidedAt])
 }
 
 /// One player's place in a published squad revision. A player is either selected or a reserve.
 model SquadMember {
-  id           String   @id @default(cuid())
-  squadId      String
-  personId     String
+  id        String   @id @default(cuid())
+  squadId   String
+  personId  String
   /// SELECTED | RESERVE | REPLACEMENT
-  role         String   @default("SELECTED")
-  reason       String?
-  createdAt    DateTime @default(now())
-  tenantId     String
+  role      String   @default("SELECTED")
+  reason    String?
+  createdAt DateTime @default(now())
+  tenantId  String
 
-  @@unique([tenantId, squadId, personId])
-  @@index([tenantId, personId])
-
-  squad         Squad    @relation(fields: [tenantId, squadId], references: [tenantId, id], onDelete: Cascade)
-  person        Person   @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Restrict)
+  squad  Squad  @relation(fields: [tenantId, squadId], references: [tenantId, id], onDelete: Cascade)
+  person Person @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Restrict)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant        Tenant   @relation("SquadMemberTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("SquadMemberTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, squadId, personId])
   @@unique([tenantId, id])
+  @@index([tenantId, personId])
 }
 
 /// A published squad revision. Publication creates a NEW revision; earlier revisions stay
 /// exactly as they were. The manager receives the revised list through SquadHandover.
 model Squad {
-  id           String   @id @default(cuid())
-  seasonId     String
-  selectionId  String?
-  revision     Int      @default(1)
+  id            String   @id @default(cuid())
+  seasonId      String
+  selectionId   String?
+  revision      Int      @default(1)
   /// DRAFT | PUBLISHED | SUPERSEDED
-  status       String   @default("PUBLISHED")
+  status        String   @default("PUBLISHED")
   publishedById String
-  publishedAt  DateTime @default(now())
-  tenantId     String
+  publishedAt   DateTime @default(now())
+  tenantId      String
 
-  @@unique([tenantId, seasonId, revision])
-  @@index([tenantId, seasonId])
-
-  season        Season         @relation(fields: [tenantId, seasonId], references: [tenantId, id], onDelete: Restrict)
-  selection     Selection?     @relation(fields: [tenantId, selectionId], references: [tenantId, id], onDelete: SetNull)
-  publisher     User           @relation("SquadPublishedBy", fields: [publishedById], references: [id], onDelete: Restrict)
-  members       SquadMember[]
-  handovers     SquadHandover[]
+  season          Season           @relation(fields: [tenantId, seasonId], references: [tenantId, id], onDelete: Restrict)
+  selection       Selection?       @relation(fields: [tenantId, selectionId], references: [tenantId, id], onDelete: SetNull)
+  publisher       User             @relation("SquadPublishedBy", fields: [publishedById], references: [id], onDelete: Restrict)
+  members         SquadMember[]
+  handovers       SquadHandover[]
   reviewQuestions ReviewQuestion[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant        Tenant         @relation("SquadTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("SquadTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, seasonId, revision])
   @@unique([tenantId, id])
+  @@index([tenantId, seasonId])
 }
 
 /// The manager's receipt of a squad revision: which revision, to whom, when.
 model SquadHandover {
-  id           String   @id @default(cuid())
-  squadId      String
-  managerId    String
-  receivedAt   DateTime @default(now())
-  tenantId     String
+  id         String   @id @default(cuid())
+  squadId    String
+  managerId  String
+  receivedAt DateTime @default(now())
+  tenantId   String
 
-  @@index([tenantId, squadId])
-  @@index([tenantId, managerId])
-
-  squad         Squad   @relation(fields: [tenantId, squadId], references: [tenantId, id], onDelete: Cascade)
-  manager       User    @relation("SquadHandoverManager", fields: [managerId], references: [id], onDelete: Restrict)
+  squad   Squad @relation(fields: [tenantId, squadId], references: [tenantId, id], onDelete: Cascade)
+  manager User  @relation("SquadHandoverManager", fields: [managerId], references: [id], onDelete: Restrict)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant        Tenant  @relation("SquadHandoverTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("SquadHandoverTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, squadId])
+  @@index([tenantId, managerId])
 }
 
 // ============================================
@@ -2163,132 +2164,132 @@ model SquadHandover {
 
 /// A competition: a named tournament or league the tenant runs, e.g. "U19 Inter-District".
 model Competition {
-  id          String   @id @default(cuid())
-  code        String
-  name        String
+  id        String   @id @default(cuid())
+  code      String
+  name      String
   /// MEN | WOMEN | MIXED
-  gender      String?
+  gender    String?
   /// e.g. U19, U16, Senior — links to the season category it belongs to.
-  category    String?
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  tenantId    String
+  category  String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenantId  String
 
-  @@unique([tenantId, code])
-  @@index([tenantId, category])
-
-  editions    Edition[]
+  editions Edition[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant      Tenant   @relation("CompetitionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("CompetitionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, code])
   @@unique([tenantId, id])
+  @@index([tenantId, category])
 }
 
 /// One edition of a competition in a specific season, with its playing conditions version.
 model Edition {
-  id            String   @id @default(cuid())
-  competitionId String
-  seasonId      String
+  id                       String    @id @default(cuid())
+  competitionId            String
+  seasonId                 String
   /// e.g. "2026-27"
-  label         String
+  label                    String
   playingConditionsVersion String?
-  entryDeadline DateTime?
-  startsOn      DateTime?
-  endsOn        DateTime?
-  isActive      Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  tenantId      String
+  entryDeadline            DateTime?
+  startsOn                 DateTime?
+  endsOn                   DateTime?
+  isActive                 Boolean   @default(true)
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+  tenantId                 String
 
-  @@unique([tenantId, competitionId, label])
-  @@index([tenantId, seasonId])
-
-  competition   Competition @relation(fields: [tenantId, competitionId], references: [tenantId, id], onDelete: Restrict)
-  season        Season      @relation(fields: [tenantId, seasonId], references: [tenantId, id], onDelete: Restrict)
-  entries       TeamEntry[]
-  fixtures      Fixture[]
+  competition Competition @relation(fields: [tenantId, competitionId], references: [tenantId, id], onDelete: Restrict)
+  season      Season      @relation(fields: [tenantId, seasonId], references: [tenantId, id], onDelete: Restrict)
+  entries     TeamEntry[]
+  fixtures    Fixture[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant        Tenant      @relation("EditionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("EditionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, competitionId, label])
   @@unique([tenantId, id])
+  @@index([tenantId, seasonId])
 }
 
 /// A team: a club, academy, district side or franchise that enters competitions.
 model Team {
-  id          String   @id @default(cuid())
-  code        String
-  name        String
+  id         String   @id @default(cuid())
+  code       String
+  name       String
   /// CLUB | ACADEMY | DISTRICT | FRANCHISE
-  kind        String?
-  homeGround  String?
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  tenantId    String
+  kind       String?
+  homeGround String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  tenantId   String
 
-  @@unique([tenantId, code])
-  @@index([tenantId, kind])
-
-  entries     TeamEntry[]
-  homeFixtures Fixture[] @relation("FixtureHomeTeam")
-  awayFixtures Fixture[] @relation("FixtureAwayTeam")
-  scorecards  Scorecard[] @relation("ScorecardTeam")
+  entries      TeamEntry[]
+  homeFixtures Fixture[]   @relation("FixtureHomeTeam")
+  awayFixtures Fixture[]   @relation("FixtureAwayTeam")
+  scorecards   Scorecard[] @relation("ScorecardTeam")
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant      Tenant   @relation("TeamTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("TeamTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, code])
   @@unique([tenantId, id])
+  @@index([tenantId, kind])
 }
 
 /// A team's entry into one edition of a competition.
 model TeamEntry {
-  id          String   @id @default(cuid())
-  editionId   String
-  teamId      String
+  id        String   @id @default(cuid())
+  editionId String
+  teamId    String
   /// REGISTERED | CONFIRMED | WITHDRAWN
-  status      String   @default("REGISTERED")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  tenantId    String
+  status    String   @default("REGISTERED")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenantId  String
 
-  @@unique([tenantId, editionId, teamId])
-  @@index([tenantId, editionId])
-
-  edition     Edition  @relation(fields: [tenantId, editionId], references: [tenantId, id], onDelete: Cascade)
-  team        Team     @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
+  edition Edition @relation(fields: [tenantId, editionId], references: [tenantId, id], onDelete: Cascade)
+  team    Team    @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant      Tenant   @relation("TeamEntryTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("TeamEntryTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, editionId, teamId])
   @@unique([tenantId, id])
+  @@index([tenantId, editionId])
 }
 
 /// A fixture: two teams, a date, and a ground. Links a competition edition to the existing
 /// Match record where one exists (the ticketing side still owns inventory and gates).
 model Fixture {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   editionId   String
   homeTeamId  String?
   awayTeamId  String?
   matchId     String?
   round       String?
   scheduledOn DateTime?
-  status      String   @default("SCHEDULED")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  status      String    @default("SCHEDULED")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
   tenantId    String
 
-  @@index([tenantId, editionId])
-  @@index([tenantId, matchId])
-
-  edition     Edition   @relation(fields: [tenantId, editionId], references: [tenantId, id], onDelete: Cascade)
-  homeTeam    Team?     @relation("FixtureHomeTeam", fields: [tenantId, homeTeamId], references: [tenantId, id], onDelete: SetNull)
-  awayTeam    Team?     @relation("FixtureAwayTeam", fields: [tenantId, awayTeamId], references: [tenantId, id], onDelete: SetNull)
-  scorecards  Scorecard[]
+  edition              Edition               @relation(fields: [tenantId, editionId], references: [tenantId, id], onDelete: Cascade)
+  homeTeam             Team?                 @relation("FixtureHomeTeam", fields: [tenantId, homeTeamId], references: [tenantId, id], onDelete: SetNull)
+  awayTeam             Team?                 @relation("FixtureAwayTeam", fields: [tenantId, awayTeamId], references: [tenantId, id], onDelete: SetNull)
+  scorecards           Scorecard[]
   officialAppointments OfficialAppointment[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant      Tenant    @relation("FixtureTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("FixtureTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, editionId])
+  @@index([tenantId, matchId])
 }
 
 // ============================================
@@ -2299,126 +2300,126 @@ model Fixture {
 /// per match are represented as multiple lines; a correction creates a NEW revision rather than
 /// editing the old one, so a displayed total can always be traced to its source and verifier.
 model Scorecard {
-  id          String   @id @default(cuid())
+  id            String    @id @default(cuid())
   /// The fixture this scorecard records. Null when the scorecard predates a fixture (trial, tour).
-  fixtureId   String?
+  fixtureId     String?
   /// The team the scorecard is for (one side of the fixture). Null for a trial.
-  teamId      String?
+  teamId        String?
   /// A board feed is never assumed: this is the source of the record.
-  source      String   @default("SCORER")
+  source        String    @default("SCORER")
   /// External identifier of the source system, mapped to reject duplicate imports.
-  externalId  String?
+  externalId    String?
   /// RED_BALL | ONE_DAY | T20 — separates aggregates so a T20 strike rate is never mixed with red-ball.
-  format      String
-  opposition  String?
-  venue       String?
-  playedOn    DateTime
+  format        String
+  opposition    String?
+  venue         String?
+  playedOn      DateTime
   /// DRAFT | SUBMITTED | SIGNED_OFF — only a signed-off scorecard feeds the decision screen.
-  status      String   @default("SUBMITTED")
+  status        String    @default("SUBMITTED")
   /// The revision number; corrections increment it and keep the prior snapshot.
-  revision    Int      @default(1)
+  revision      Int       @default(1)
   /// The authorised scorer or registrar who signed it off.
   signedOffById String?
-  signedOffAt DateTime?
+  signedOffAt   DateTime?
   /// A free-text note on an excluded match and why, or why a correction was made.
-  notes       String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  tenantId    String
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  tenantId      String
 
-  @@unique([tenantId, source, externalId])
-  @@index([tenantId, fixtureId])
-  @@index([tenantId, teamId])
-  @@index([tenantId, format, playedOn])
-
-  fixture     Fixture?     @relation(fields: [tenantId, fixtureId], references: [tenantId, id], onDelete: SetNull)
-  team        Team?        @relation("ScorecardTeam", fields: [tenantId, teamId], references: [tenantId, id], onDelete: SetNull)
-  signer      User?        @relation("ScorecardSignedOffBy", fields: [signedOffById], references: [id], onDelete: SetNull)
-  battingLines BattingLine[]
-  bowlingLines BowlingLine[]
+  fixture       Fixture?       @relation(fields: [tenantId, fixtureId], references: [tenantId, id], onDelete: SetNull)
+  team          Team?          @relation("ScorecardTeam", fields: [tenantId, teamId], references: [tenantId, id], onDelete: SetNull)
+  signer        User?          @relation("ScorecardSignedOffBy", fields: [signedOffById], references: [id], onDelete: SetNull)
+  battingLines  BattingLine[]
+  bowlingLines  BowlingLine[]
   fieldingLines FieldingLine[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant      Tenant      @relation("ScorecardTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("ScorecardTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, source, externalId])
   @@unique([tenantId, id])
+  @@index([tenantId, fixtureId])
+  @@index([tenantId, teamId])
+  @@index([tenantId, format, playedOn])
 }
 
 /// One player's batting record in one innings of one scorecard. A "did not bat" player has no
 /// line (or a line with status DNB); an absent player is status ABSENT and counts for nothing.
 model BattingLine {
-  id          String   @id @default(cuid())
-  scorecardId String
-  personId    String
-  inningsNumber Int    @default(1)
+  id            String   @id @default(cuid())
+  scorecardId   String
+  personId      String
+  inningsNumber Int      @default(1)
   /// OUT | NOT_OUT | DNB | ABSENT
-  battingStatus String @default("OUT")
-  runs        Int      @default(0)
-  ballsFaced  Int      @default(0)
-  fours       Int      @default(0)
-  sixes       Int      @default(0)
+  battingStatus String   @default("OUT")
+  runs          Int      @default(0)
+  ballsFaced    Int      @default(0)
+  fours         Int      @default(0)
+  sixes         Int      @default(0)
   /// Batting position (1 = opener). Null when unknown.
-  position    Int?
-  createdAt   DateTime @default(now())
-  tenantId    String
+  position      Int?
+  createdAt     DateTime @default(now())
+  tenantId      String
 
-  @@unique([tenantId, scorecardId, personId, inningsNumber])
-  @@index([tenantId, personId, scorecardId])
-
-  scorecard   Scorecard @relation(fields: [tenantId, scorecardId], references: [tenantId, id], onDelete: Cascade)
-  person      Person    @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
+  scorecard Scorecard @relation(fields: [tenantId, scorecardId], references: [tenantId, id], onDelete: Cascade)
+  person    Person    @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant      Tenant    @relation("BattingLineTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("BattingLineTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, scorecardId, personId, inningsNumber])
   @@unique([tenantId, id])
+  @@index([tenantId, personId, scorecardId])
 }
 
 /// One player's bowling record in one innings. Balls are legal deliveries only; a wide or no-ball
 /// is excluded, exactly as the spec's economy rule assumes.
 model BowlingLine {
-  id          String   @id @default(cuid())
-  scorecardId String
-  personId    String
-  inningsNumber Int    @default(1)
-  legalBalls  Int      @default(0)
-  runsConceded Int     @default(0)
-  wickets     Int      @default(0)
-  maidens     Int      @default(0)
-  createdAt   DateTime @default(now())
-  tenantId    String
+  id            String   @id @default(cuid())
+  scorecardId   String
+  personId      String
+  inningsNumber Int      @default(1)
+  legalBalls    Int      @default(0)
+  runsConceded  Int      @default(0)
+  wickets       Int      @default(0)
+  maidens       Int      @default(0)
+  createdAt     DateTime @default(now())
+  tenantId      String
 
-  @@unique([tenantId, scorecardId, personId, inningsNumber])
-  @@index([tenantId, personId, scorecardId])
-
-  scorecard   Scorecard @relation(fields: [tenantId, scorecardId], references: [tenantId, id], onDelete: Cascade)
-  person      Person    @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
+  scorecard Scorecard @relation(fields: [tenantId, scorecardId], references: [tenantId, id], onDelete: Cascade)
+  person    Person    @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant      Tenant    @relation("BowlingLineTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("BowlingLineTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, scorecardId, personId, inningsNumber])
   @@unique([tenantId, id])
+  @@index([tenantId, personId, scorecardId])
 }
 
 /// One player's fielding record in one innings: catches, stumpings, run-out involvement and byes.
 model FieldingLine {
-  id          String   @id @default(cuid())
-  scorecardId String
-  personId    String
-  inningsNumber Int    @default(1)
-  catches     Int      @default(0)
-  stumpings   Int      @default(0)
-  runOuts     Int      @default(0)
-  byes        Int      @default(0)
-  createdAt   DateTime @default(now())
-  tenantId    String
+  id            String   @id @default(cuid())
+  scorecardId   String
+  personId      String
+  inningsNumber Int      @default(1)
+  catches       Int      @default(0)
+  stumpings     Int      @default(0)
+  runOuts       Int      @default(0)
+  byes          Int      @default(0)
+  createdAt     DateTime @default(now())
+  tenantId      String
 
-  @@unique([tenantId, scorecardId, personId, inningsNumber])
-  @@index([tenantId, personId, scorecardId])
-
-  scorecard   Scorecard @relation(fields: [tenantId, scorecardId], references: [tenantId, id], onDelete: Cascade)
-  person      Person    @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
+  scorecard Scorecard @relation(fields: [tenantId, scorecardId], references: [tenantId, id], onDelete: Cascade)
+  person    Person    @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant      Tenant    @relation("FieldingLineTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("FieldingLineTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, scorecardId, personId, inningsNumber])
   @@unique([tenantId, id])
+  @@index([tenantId, personId, scorecardId])
 }
 
 // ============================================
@@ -2429,63 +2430,63 @@ model FieldingLine {
 /// An answer is recorded separately from closure: a question can be answered and stay open, or be
 /// closed without an answer. Version-linked, so a later revision does not silently change it.
 model ReviewQuestion {
-  id           String   @id @default(cuid())
-  squadId      String
-  personId     String
+  id                  String    @id @default(cuid())
+  squadId             String
+  personId            String
   /// The alternative the reviewer proposes be considered instead, if any.
   alternativePersonId String?
   /// The issue being raised, in the reviewer's words.
-  issue        String
+  issue               String
   /// Supporting evidence reference (scorecards, reports) cited by the reviewer.
-  evidence     String?
+  evidence            String?
   /// OPEN | ANSWERED | CLOSED
-  status       String   @default("OPEN")
+  status              String    @default("OPEN")
   /// Who must answer (the chair or authorised reviewer).
-  dueDate      DateTime?
-  raisedById   String
-  raisedAt     DateTime @default(now())
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  tenantId     String
+  dueDate             DateTime?
+  raisedById          String
+  raisedAt            DateTime  @default(now())
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  tenantId            String
 
+  squad       Squad            @relation(fields: [tenantId, squadId], references: [tenantId, id], onDelete: Cascade)
+  person      Person           @relation("ReviewQuestionPerson", fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
+  alternative Person?          @relation("ReviewQuestionAlternative", fields: [tenantId, alternativePersonId], references: [tenantId, id], onDelete: SetNull)
+  raiser      User             @relation("ReviewQuestionRaisedBy", fields: [raisedById], references: [id], onDelete: Restrict)
+  responses   ReviewResponse[]
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant Tenant @relation("ReviewQuestionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
   @@index([tenantId, squadId])
   @@index([tenantId, status])
   @@index([tenantId, personId])
-
-  squad        Squad     @relation(fields: [tenantId, squadId], references: [tenantId, id], onDelete: Cascade)
-  person       Person    @relation("ReviewQuestionPerson", fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
-  alternative  Person?   @relation("ReviewQuestionAlternative", fields: [tenantId, alternativePersonId], references: [tenantId, id], onDelete: SetNull)
-  raiser       User      @relation("ReviewQuestionRaisedBy", fields: [raisedById], references: [id], onDelete: Restrict)
-  responses    ReviewResponse[]
-
-  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant    @relation("ReviewQuestionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
-  @@unique([tenantId, id])
 }
 
 /// The chair's response to one review question, with supporting scorecards and a disposition.
 /// Distinct from closure: a question can be answered and left open for further scrutiny.
 model ReviewResponse {
-  id           String   @id @default(cuid())
-  questionId   String
+  id            String   @id @default(cuid())
+  questionId    String
   /// The answer text. May be empty if the disposition alone closes the matter.
-  answer       String?
+  answer        String?
   /// The disposition: ACCEPTED | REJECTED | REFERRED | NO_CHANGE
-  disposition  String
+  disposition   String
   /// Scorecard ids or other evidence the chair cites, as a structured list.
-  evidence     Json?
+  evidence      Json?
   respondedById String
-  respondedAt  DateTime @default(now())
-  tenantId     String
+  respondedAt   DateTime @default(now())
+  tenantId      String
 
-  @@index([tenantId, questionId, respondedAt])
-
-  question     ReviewQuestion @relation(fields: [tenantId, questionId], references: [tenantId, id], onDelete: Cascade)
-  responder    User           @relation("ReviewResponseResponder", fields: [respondedById], references: [id], onDelete: Restrict)
+  question  ReviewQuestion @relation(fields: [tenantId, questionId], references: [tenantId, id], onDelete: Cascade)
+  responder User           @relation("ReviewResponseResponder", fields: [respondedById], references: [id], onDelete: Restrict)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant         @relation("ReviewResponseTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("ReviewResponseTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, questionId, respondedAt])
 }
 
 // ============================================
@@ -2496,75 +2497,75 @@ model ReviewResponse {
 /// eligibility and selection are separate decisions: a registration record is only the act of a
 /// player being registered, distinct from the eligibility decision and the selection that follow.
 model PlayerRegistration {
-  id           String   @id @default(cuid())
-  personId     String
-  seasonId     String
+  id                   String   @id @default(cuid())
+  personId             String
+  seasonId             String
   /// The club (OrgUnit kind CLUB) the player registers under, or the district for direct entry.
-  orgUnitId    String?
+  orgUnitId            String?
   /// The district name at registration time (an OrgUnit kind DISTRICT).
-  district     String?
+  district             String?
   /// DRAFT | SUBMITTED | VERIFIED | APPROVED | REJECTED | RENEWED | TRANSFERRED | SUSPENDED
-  status       String   @default("SUBMITTED")
+  status               String   @default("SUBMITTED")
   /// Prior registration ids outside this system, kept for matching and history.
   priorRegistrationIds String[] @default([])
   /// The registration number issued on approval, unique per tenant.
-  registrationNumber String?
-  category     String?
+  registrationNumber   String?
+  category             String?
   /// Dated correction history: { field, reason, reviewer, deadline, evidenceVersion }[].
-  corrections  Json?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  tenantId     String
+  corrections          Json?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  tenantId             String
 
-  @@unique([tenantId, registrationNumber])
-  @@index([tenantId, personId, seasonId])
-  @@index([tenantId, status])
-
-  person       Person    @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
-  season       Season    @relation(fields: [tenantId, seasonId], references: [tenantId, id], onDelete: Restrict)
-  orgUnit      OrgUnit?  @relation("RegistrationOrgUnit", fields: [tenantId, orgUnitId], references: [tenantId, id], onDelete: SetNull)
+  person            Person                    @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
+  season            Season                    @relation(fields: [tenantId, seasonId], references: [tenantId, id], onDelete: Restrict)
+  orgUnit           OrgUnit?                  @relation("RegistrationOrgUnit", fields: [tenantId, orgUnitId], references: [tenantId, id], onDelete: SetNull)
   eligibilityChecks RegistrationEligibility[]
-  actions      RegistrationAction[]
+  actions           RegistrationAction[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant    @relation("PlayerRegistrationTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("PlayerRegistrationTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, registrationNumber])
   @@unique([tenantId, id])
+  @@index([tenantId, personId, seasonId])
+  @@index([tenantId, status])
 }
 
 /// A dated affiliation edge between two organisation units: a club affiliated to a district, or a
 /// district to the state association. Kept SEPARATE from the ticket requester directory. Historic
 /// records retain the affiliation at the time, so a later change never rewrites history.
 model Affiliation {
-  id           String   @id @default(cuid())
+  id                   String    @id @default(cuid())
   /// The parent/owning unit (e.g. a district or the state association).
-  parentOrgUnitId String
+  parentOrgUnitId      String
   /// The child/affiliated unit (e.g. a club).
-  childOrgUnitId  String
+  childOrgUnitId       String
   /// PENDING | ACTIVE | SUSPENDED | REVOKED | APPEALED | EXPIRED
-  status       String   @default("PENDING")
-  startsOn     DateTime @default(now())
-  endsOn       DateTime?
+  status               String    @default("PENDING")
+  startsOn             DateTime  @default(now())
+  endsOn               DateTime?
   /// The affiliation application reference and evidence.
   applicationReference String?
-  evidence     Json?
+  evidence             Json?
   /// Fees, if applicable, recorded as structured data.
-  fees         Json?
-  renewedAt    DateTime?
-  revokedAt    DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  tenantId     String
+  fees                 Json?
+  renewedAt            DateTime?
+  revokedAt            DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  tenantId             String
 
-  @@index([tenantId, parentOrgUnitId])
-  @@index([tenantId, childOrgUnitId])
-  @@unique([tenantId, parentOrgUnitId, childOrgUnitId, startsOn])
-
-  parentUnit   OrgUnit   @relation("AffiliationParent", fields: [tenantId, parentOrgUnitId], references: [tenantId, id], onDelete: Cascade)
-  childUnit    OrgUnit   @relation("AffiliationChild", fields: [tenantId, childOrgUnitId], references: [tenantId, id], onDelete: Cascade)
+  parentUnit OrgUnit @relation("AffiliationParent", fields: [tenantId, parentOrgUnitId], references: [tenantId, id], onDelete: Cascade)
+  childUnit  OrgUnit @relation("AffiliationChild", fields: [tenantId, childOrgUnitId], references: [tenantId, id], onDelete: Cascade)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant    @relation("AffiliationTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("AffiliationTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, parentOrgUnitId, childOrgUnitId, startsOn])
   @@unique([tenantId, id])
+  @@index([tenantId, parentOrgUnitId])
+  @@index([tenantId, childOrgUnitId])
 }
 
 // ============================================
@@ -2574,60 +2575,60 @@ model Affiliation {
 /// A dated transfer of a player from one club/unit to another. A transfer changes FUTURE
 /// affiliation only: historic matches and selection records stay attributed to the earlier unit.
 model PlayerTransfer {
-  id           String   @id @default(cuid())
-  personId     String
+  id            String    @id @default(cuid())
+  personId      String
   /// The unit the player leaves.
   fromOrgUnitId String?
   /// The unit the player joins.
-  toOrgUnitId  String
+  toOrgUnitId   String
   /// PENDING | APPROVED | REJECTED
-  status       String   @default("PENDING")
+  status        String    @default("PENDING")
   /// NOC reference, if a no-objection certificate is required.
-  nocReference String?
-  reason       String?
-  decidedById  String?
-  decidedAt    DateTime?
-  effectiveOn  DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  tenantId     String
+  nocReference  String?
+  reason        String?
+  decidedById   String?
+  decidedAt     DateTime?
+  effectiveOn   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  tenantId      String
 
-  @@index([tenantId, personId])
-  @@index([tenantId, status])
-
-  person       Person    @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
-  fromUnit     OrgUnit?  @relation("TransferFromUnit", fields: [tenantId, fromOrgUnitId], references: [tenantId, id], onDelete: SetNull)
-  toUnit       OrgUnit   @relation("TransferToUnit", fields: [tenantId, toOrgUnitId], references: [tenantId, id], onDelete: Restrict)
-  decider      User?     @relation("TransferDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  person   Person   @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
+  fromUnit OrgUnit? @relation("TransferFromUnit", fields: [tenantId, fromOrgUnitId], references: [tenantId, id], onDelete: SetNull)
+  toUnit   OrgUnit  @relation("TransferToUnit", fields: [tenantId, toOrgUnitId], references: [tenantId, id], onDelete: Restrict)
+  decider  User?    @relation("TransferDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant    @relation("PlayerTransferTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("PlayerTransferTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, personId])
+  @@index([tenantId, status])
 }
 
 /// The eligibility decision for one player registration, against the season's versioned rules
 /// (age cut-off, affiliation, transfer, documentation). Separate from the nomination-level
 /// EligibilityCheck: that one judges a nomination, this one judges a registration.
 model RegistrationEligibility {
-  id           String   @id @default(cuid())
+  id             String   @id @default(cuid())
   registrationId String
-  checkedById  String
+  checkedById    String
   /// VERIFIED_ELIGIBLE | INELIGIBLE | UNDER_REVIEW | PROOF_REQUIRED
-  outcome      String
-  reason       String?
+  outcome        String
+  reason         String?
   /// The versioned rule this decision was made against (age cut-off date, etc.), frozen.
-  ruleSnapshot Json?
-  checkedAt    DateTime @default(now())
-  tenantId     String
-
-  @@index([tenantId, registrationId, checkedAt])
+  ruleSnapshot   Json?
+  checkedAt      DateTime @default(now())
+  tenantId       String
 
   registration PlayerRegistration @relation(fields: [tenantId, registrationId], references: [tenantId, id], onDelete: Cascade)
   checker      User               @relation("RegistrationEligibilityBy", fields: [checkedById], references: [id], onDelete: Restrict)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant             @relation("RegistrationEligibilityTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("RegistrationEligibilityTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, registrationId, checkedAt])
 }
 
 // ============================================
@@ -2638,63 +2639,63 @@ model RegistrationEligibility {
 /// certification validity, fitness clearance, availability, conflicts and appointments live here,
 /// so a state officer can prevent double bookings and watch a credential as it nears expiry.
 model Official {
-  id           String   @id @default(cuid())
-  personId     String
+  id                      String    @id @default(cuid())
+  personId                String
   /// COACH | UMPIRE | REFEREE
-  kind         String
+  kind                    String
   /// Grade or level, e.g. "BCCI Level 2" or "State Panel".
-  grade        String?
+  grade                   String?
   /// Certification validity, e.g. the expiry date of an umpire certification.
   certificationValidUntil DateTime?
   /// CLEARED | RESTRICTED | PENDING | EXPIRED — fitness clearance for eligible officers.
-  fitnessStatus String   @default("PENDING")
+  fitnessStatus           String    @default("PENDING")
   /// The district this official is based in (an OrgUnit name, for the register's grouping).
-  district     String?
+  district                String?
   /// Structured availability or conflicts, e.g. { unavailableFrom, unavailableTo, conflicts }.
-  availability Json?
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  tenantId     String
+  availability            Json?
+  isActive                Boolean   @default(true)
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+  tenantId                String
 
-  @@index([tenantId, kind])
-  @@index([tenantId, personId])
-
-  person       Person    @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
-  appointments OfficialAppointment[]
-  coachedCohorts AcademyCohort[] @relation("CohortHeadCoach")
-  netSessions NetSession[] @relation("NetSessionCoach")
+  person         Person                @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
+  appointments   OfficialAppointment[]
+  coachedCohorts AcademyCohort[]       @relation("CohortHeadCoach")
+  netSessions    NetSession[]          @relation("NetSessionCoach")
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant    @relation("OfficialTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("OfficialTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, kind])
+  @@index([tenantId, personId])
 }
 
 /// A dated appointment of an official to a fixture or a centre. Overlapping appointments are
 /// refused by the service, so an official can never be double-booked.
 model OfficialAppointment {
-  id           String   @id @default(cuid())
-  officialId   String
+  id         String    @id @default(cuid())
+  officialId String
   /// The fixture the official is appointed to; a centre for a coach's assigned programme.
-  fixtureId    String?
+  fixtureId  String?
   /// The org unit (a centre or programme) the appointment belongs to, for a coach.
-  orgUnitId    String?
-  role         String?
-  startsOn     DateTime
-  endsOn       DateTime?
-  createdAt    DateTime @default(now())
-  tenantId     String
+  orgUnitId  String?
+  role       String?
+  startsOn   DateTime
+  endsOn     DateTime?
+  createdAt  DateTime  @default(now())
+  tenantId   String
 
-  @@index([tenantId, officialId, startsOn])
-  @@index([tenantId, fixtureId])
-
-  official     Official  @relation(fields: [tenantId, officialId], references: [tenantId, id], onDelete: Cascade)
-  fixture      Fixture?  @relation(fields: [tenantId, fixtureId], references: [tenantId, id], onDelete: SetNull)
-  orgUnit      OrgUnit?  @relation("OfficialAppointmentOrgUnit", fields: [tenantId, orgUnitId], references: [tenantId, id], onDelete: SetNull)
+  official Official @relation(fields: [tenantId, officialId], references: [tenantId, id], onDelete: Cascade)
+  fixture  Fixture? @relation(fields: [tenantId, fixtureId], references: [tenantId, id], onDelete: SetNull)
+  orgUnit  OrgUnit? @relation("OfficialAppointmentOrgUnit", fields: [tenantId, orgUnitId], references: [tenantId, id], onDelete: SetNull)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant    @relation("OfficialAppointmentTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("OfficialAppointmentTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, officialId, startsOn])
+  @@index([tenantId, fixtureId])
 }
 
 // ============================================
@@ -2705,28 +2706,28 @@ model OfficialAppointment {
 /// provisional hold, suspension, or appeal. Each action is a NEW row, so the full lifecycle is
 /// reproducible and a correction never rewrites an earlier action.
 model RegistrationAction {
-  id           String   @id @default(cuid())
+  id             String   @id @default(cuid())
   registrationId String
   /// RENEW | RELEASE | NOC | OBJECTION | HOLD | SUSPEND | APPEAL
-  action       String
+  action         String
   /// PENDING | GRANTED | REFUSED — the disposition of this action, where one applies.
-  disposition  String   @default("GRANTED")
-  reason       String?
-  actedById    String
-  actedAt      DateTime @default(now())
+  disposition    String   @default("GRANTED")
+  reason         String?
+  actedById      String
+  actedAt        DateTime @default(now())
   /// A reference (e.g. the NOC number) issued by this action.
-  reference    String?
-  tenantId     String
-
-  @@index([tenantId, registrationId, actedAt])
-  @@index([tenantId, action])
+  reference      String?
+  tenantId       String
 
   registration PlayerRegistration @relation(fields: [tenantId, registrationId], references: [tenantId, id], onDelete: Cascade)
   actor        User               @relation("RegistrationActionActor", fields: [actedById], references: [id], onDelete: Restrict)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant             @relation("RegistrationActionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("RegistrationActionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, registrationId, actedAt])
+  @@index([tenantId, action])
 }
 
 // ============================================
@@ -2736,110 +2737,110 @@ model RegistrationAction {
 /// A development cohort of an academy (an OrgUnit of kind ACADEMY) in one season. A cohort has a
 /// head coach, a roster of players, scheduled net sessions and a per-player development plan.
 model AcademyCohort {
-  id           String   @id @default(cuid())
-  code         String
-  name         String
+  id          String   @id @default(cuid())
+  code        String
+  name        String
   /// The academy (OrgUnit kind ACADEMY) the cohort belongs to.
-  orgUnitId    String?
-  seasonId     String
+  orgUnitId   String?
+  seasonId    String
   /// The head coach for this cohort (an Official of kind COACH, or a user who is the coach).
-  headCoachId  String?
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  tenantId     String
+  headCoachId String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  tenantId    String
 
-  @@unique([tenantId, code])
-  @@index([tenantId, seasonId])
-  @@index([tenantId, orgUnitId])
-
-  orgUnit      OrgUnit?         @relation("AcademyCohortOrgUnit", fields: [tenantId, orgUnitId], references: [tenantId, id], onDelete: SetNull)
-  season       Season           @relation(fields: [tenantId, seasonId], references: [tenantId, id], onDelete: Restrict)
-  headCoach    Official?        @relation("CohortHeadCoach", fields: [tenantId, headCoachId], references: [tenantId, id], onDelete: SetNull)
-  members      CohortMember[]
-  netSessions  NetSession[]
-  plans        DevelopmentPlan[]
-  baselines    SkillBaseline[]
+  orgUnit     OrgUnit?          @relation("AcademyCohortOrgUnit", fields: [tenantId, orgUnitId], references: [tenantId, id], onDelete: SetNull)
+  season      Season            @relation(fields: [tenantId, seasonId], references: [tenantId, id], onDelete: Restrict)
+  headCoach   Official?         @relation("CohortHeadCoach", fields: [tenantId, headCoachId], references: [tenantId, id], onDelete: SetNull)
+  members     CohortMember[]
+  netSessions NetSession[]
+  plans       DevelopmentPlan[]
+  baselines   SkillBaseline[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant           @relation("AcademyCohortTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("AcademyCohortTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, code])
   @@unique([tenantId, id])
+  @@index([tenantId, seasonId])
+  @@index([tenantId, orgUnitId])
 }
 
 /// A player's membership of an academy cohort. An ended membership keeps its reason (progression
 /// or release); a member is never silently dropped from the cohort's history.
 model CohortMember {
-  id           String   @id @default(cuid())
-  cohortId     String
-  personId     String
+  id            String    @id @default(cuid())
+  cohortId      String
+  personId      String
   /// ACTIVE | PROGRESSED | RELEASED
-  status       String   @default("ACTIVE")
-  joinedOn     DateTime @default(now())
+  status        String    @default("ACTIVE")
+  joinedOn      DateTime  @default(now())
   /// The reason for progression or release, required when the membership ends.
   releaseReason String?
-  endedOn      DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  tenantId     String
+  endedOn       DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  tenantId      String
 
-  @@unique([tenantId, cohortId, personId])
-  @@index([tenantId, personId])
-
-  cohort       AcademyCohort @relation(fields: [tenantId, cohortId], references: [tenantId, id], onDelete: Cascade)
-  person       Person        @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Restrict)
+  cohort AcademyCohort @relation(fields: [tenantId, cohortId], references: [tenantId, id], onDelete: Cascade)
+  person Person        @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Restrict)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant        @relation("CohortMemberTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("CohortMemberTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, cohortId, personId])
   @@unique([tenantId, id])
+  @@index([tenantId, personId])
 }
 
 /// A scheduled net (practice) session for an academy cohort, with the coach available to take it.
 /// Availability is recorded against the Official; a session names its coach so a head coach can
 /// see who is available and no session is left without a named coach.
 model NetSession {
-  id           String   @id @default(cuid())
-  cohortId     String
-  coachId      String
-  title        String?
-  scheduledOn  DateTime
-  venue        String?
-  notes        String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  tenantId     String
+  id          String   @id @default(cuid())
+  cohortId    String
+  coachId     String
+  title       String?
+  scheduledOn DateTime
+  venue       String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  tenantId    String
 
-  @@index([tenantId, cohortId, scheduledOn])
-  @@index([tenantId, coachId])
-
-  cohort       AcademyCohort @relation(fields: [tenantId, cohortId], references: [tenantId, id], onDelete: Cascade)
-  coach        Official      @relation("NetSessionCoach", fields: [tenantId, coachId], references: [tenantId, id], onDelete: Restrict)
-  attendance   SessionAttendance[]
+  cohort     AcademyCohort       @relation(fields: [tenantId, cohortId], references: [tenantId, id], onDelete: Cascade)
+  coach      Official            @relation("NetSessionCoach", fields: [tenantId, coachId], references: [tenantId, id], onDelete: Restrict)
+  attendance SessionAttendance[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant        @relation("NetSessionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("NetSessionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, cohortId, scheduledOn])
+  @@index([tenantId, coachId])
 }
 
 /// One member's attendance at one net session. A member who was not marked is not assumed present.
 model SessionAttendance {
-  id           String   @id @default(cuid())
-  sessionId    String
-  personId     String
+  id        String   @id @default(cuid())
+  sessionId String
+  personId  String
   /// PRESENT | ABSENT | EXCUSED
-  status       String   @default("PRESENT")
-  notes        String?
-  createdAt    DateTime @default(now())
-  tenantId     String
+  status    String   @default("PRESENT")
+  notes     String?
+  createdAt DateTime @default(now())
+  tenantId  String
 
-  @@unique([tenantId, sessionId, personId])
-  @@index([tenantId, personId])
-
-  session      NetSession    @relation(fields: [tenantId, sessionId], references: [tenantId, id], onDelete: Cascade)
-  person       Person        @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Restrict)
+  session NetSession @relation(fields: [tenantId, sessionId], references: [tenantId, id], onDelete: Cascade)
+  person  Person     @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Restrict)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant        @relation("SessionAttendanceTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("SessionAttendanceTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, sessionId, personId])
   @@unique([tenantId, id])
+  @@index([tenantId, personId])
 }
 
 /// A player's skills baseline within a cohort, recorded once and then re-baselined as a NEW row
@@ -2855,43 +2856,43 @@ model SkillBaseline {
   createdAt    DateTime @default(now())
   tenantId     String
 
-  @@index([tenantId, cohortId, personId, recordedOn])
-
-  cohort       AcademyCohort @relation(fields: [tenantId, cohortId], references: [tenantId, id], onDelete: Cascade)
-  person       Person        @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Restrict)
-  recorder     User          @relation("SkillBaselineRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+  cohort   AcademyCohort @relation(fields: [tenantId, cohortId], references: [tenantId, id], onDelete: Cascade)
+  person   Person        @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Restrict)
+  recorder User          @relation("SkillBaselineRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant        @relation("SkillBaselineTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("SkillBaselineTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, cohortId, personId, recordedOn])
 }
 
 /// A per-player development plan for a cohort: goals, target date and scholarship, revised as NEW
 /// rows so the plan's history is reproducible.
 model DevelopmentPlan {
-  id           String   @id @default(cuid())
-  cohortId     String
-  personId     String
-  goals        Json?
+  id          String    @id @default(cuid())
+  cohortId    String
+  personId    String
+  goals       Json?
   /// The date the player and coach review progress.
-  reviewDate   DateTime?
+  reviewDate  DateTime?
   /// Whether a scholarship is attached and its value, as structured data.
-  scholarship  Json?
-  createdById  String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  tenantId     String
+  scholarship Json?
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  tenantId    String
 
-  @@index([tenantId, cohortId, personId])
-
-  cohort       AcademyCohort @relation(fields: [tenantId, cohortId], references: [tenantId, id], onDelete: Cascade)
-  person       Person        @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Restrict)
-  creator      User          @relation("DevelopmentPlanCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  reviews      DevelopmentReview[]
+  cohort  AcademyCohort       @relation(fields: [tenantId, cohortId], references: [tenantId, id], onDelete: Cascade)
+  person  Person              @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Restrict)
+  creator User                @relation("DevelopmentPlanCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  reviews DevelopmentReview[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant        @relation("DevelopmentPlanTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("DevelopmentPlanTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, cohortId, personId])
 }
 
 /// A dated review of a development plan, recording progress against the player's own goals and a
@@ -2910,14 +2911,14 @@ model DevelopmentReview {
   createdAt    DateTime @default(now())
   tenantId     String
 
-  @@index([tenantId, planId, reviewedOn])
-
-  plan         DevelopmentPlan @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Cascade)
-  reviewer     User            @relation("DevelopmentReviewReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  plan     DevelopmentPlan @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Cascade)
+  reviewer User            @relation("DevelopmentReviewReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant          @relation("DevelopmentReviewTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("DevelopmentReviewTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, planId, reviewedOn])
 }
 
 // ============================================
@@ -2929,112 +2930,112 @@ model DevelopmentReview {
 /// its tenant, a current custodian (the desk or user responsible), and a decision summary
 /// that records the final outcome. Movements are immutable history.
 model EFile {
-  id           String   @id @default(cuid())
+  id             String    @id @default(cuid())
   /// Sequential number scoped to tenant, e.g. "EF/2026/0001"
-  number       String
+  number         String
   /// Subject or title of the case
-  subject      String
+  subject        String
   /// Category, e.g. "CORRESPONDENCE", "GRANT", "APPOINTMENT", "DISCIPLINE"
-  category     String
+  category       String
   /// Priority: LOW | NORMAL | HIGH | URGENT
-  priority     String   @default("NORMAL")
+  priority       String    @default("NORMAL")
   /// Current custodian: a user responsible for the file
-  custodianId  String?
+  custodianId    String?
   /// Current desk or department (free text, e.g. "SECRETARY", "SELECTION COMMITTEE")
-  currentDesk  String?
+  currentDesk    String?
   /// Inward receipt date: when the file was received or opened
-  receivedOn   DateTime @default(now())
+  receivedOn     DateTime  @default(now())
   /// Due date for decision or action
-  dueOn        DateTime?
+  dueOn          DateTime?
   /// Status: OPEN | PENDING | DECIDED | CLOSED | ARCHIVED
-  status       String   @default("OPEN")
+  status         String    @default("OPEN")
   /// Decision summary: the final outcome or disposition
-  decision     String?
+  decision       String?
   /// Decision date
-  decidedOn    DateTime?
+  decidedOn      DateTime?
   /// Confidentiality: PUBLIC | INTERNAL | CONFIDENTIAL | RESTRICTED
-  classification String @default("INTERNAL")
+  classification String    @default("INTERNAL")
   /// Linked subject type and id, e.g. "SELECTION", "GRANT", "PERSON"
-  subjectType  String?
-  subjectId    String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  tenantId     String
+  subjectType    String?
+  subjectId      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  tenantId       String
+
+  custodian User?           @relation("EFileCustodian", fields: [custodianId], references: [id], onDelete: SetNull)
+  notes     EFileNote[]
+  movements EFileMovement[]
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant Tenant @relation("EFileTenant", fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, number])
+  @@unique([tenantId, id])
   @@index([tenantId, status])
   @@index([tenantId, custodianId])
   @@index([tenantId, category])
-
-  custodian    User?    @relation("EFileCustodian", fields: [custodianId], references: [id], onDelete: SetNull)
-  notes        EFileNote[]
-  movements    EFileMovement[]
-
-  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant   @relation("EFileTenant", fields: [tenantId], references: [id], onDelete: Restrict)
-  @@unique([tenantId, id])
 }
 
 /// A numbered note within an eFile. Notes are immutable once created; corrections are
 /// appended as new notes, never overwrites. Notes can be informal comments, official notes,
 /// or binding sanctions (D11, V6).
 model EFileNote {
-  id           String   @id @default(cuid())
-  efileId      String
+  id             String   @id @default(cuid())
+  efileId        String
   /// Sequential note number within the eFile, e.g. "NOTE/1", "NOTE/2"
-  number       String
+  number         String
   /// Note type: COMMENT (informal) | NOTE (official) | SANCTION (binding)
-  noteType     String   @default("NOTE")
+  noteType       String   @default("NOTE")
   /// The note content
-  content      String
+  content        String
   /// Author of the note
-  authorId     String
+  authorId       String
   /// Whether this note is a correction of a previous note
   correctsNoteId String?
-  createdAt    DateTime @default(now())
-  tenantId     String
+  createdAt      DateTime @default(now())
+  tenantId       String
 
-  @@unique([tenantId, efileId, number])
-  @@index([tenantId, efileId])
-
-  efile        EFile    @relation(fields: [tenantId, efileId], references: [tenantId, id], onDelete: Cascade)
-  author       User     @relation("EFileNoteAuthor", fields: [authorId], references: [id], onDelete: Restrict)
-  correctsNote EFileNote? @relation("EFileNoteCorrection", fields: [tenantId, correctsNoteId], references: [tenantId, id], onDelete: SetNull)
+  efile          EFile       @relation(fields: [tenantId, efileId], references: [tenantId, id], onDelete: Cascade)
+  author         User        @relation("EFileNoteAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  correctsNote   EFileNote?  @relation("EFileNoteCorrection", fields: [tenantId, correctsNoteId], references: [tenantId, id], onDelete: SetNull)
   correctedNotes EFileNote[] @relation("EFileNoteCorrection")
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant   @relation("EFileNoteTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("EFileNoteTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, efileId, number])
   @@unique([tenantId, id])
+  @@index([tenantId, efileId])
 }
 
 /// An immutable movement record: when an eFile is transferred from one desk/custodian to
 /// another, or when its status changes. Movements are append-only history.
 model EFileMovement {
-  id           String   @id @default(cuid())
-  efileId      String
+  id              String   @id @default(cuid())
+  efileId         String
   /// The previous desk/custodian (null for initial receipt)
-  fromDesk     String?
+  fromDesk        String?
   fromCustodianId String?
   /// The new desk/custodian
-  toDesk       String?
-  toCustodianId String?
+  toDesk          String?
+  toCustodianId   String?
   /// The user who initiated the movement
-  movedById    String
+  movedById       String
   /// Reason for the movement
-  reason       String?
+  reason          String?
   /// Whether this movement changed the status
-  statusChange String?
-  movedOn      DateTime @default(now())
-  tenantId     String
+  statusChange    String?
+  movedOn         DateTime @default(now())
+  tenantId        String
 
-  @@index([tenantId, efileId, movedOn])
-
-  efile        EFile    @relation(fields: [tenantId, efileId], references: [tenantId, id], onDelete: Cascade)
-  mover        User     @relation("EFileMover", fields: [movedById], references: [id], onDelete: Restrict)
+  efile EFile @relation(fields: [tenantId, efileId], references: [tenantId, id], onDelete: Cascade)
+  mover User  @relation("EFileMover", fields: [movedById], references: [id], onDelete: Restrict)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant   @relation("EFileMovementTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("EFileMovementTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, efileId, movedOn])
 }
 
 // ============================================
@@ -3044,40 +3045,40 @@ model EFileMovement {
 /// A venue zone: a stand, block, room, pitch square, or gate within a venue.
 /// Zones are the physical subdivisions used for ticketing, seating, and access control.
 model VenueZone {
-  id           String   @id @default(cuid())
-  venueId      String
+  id               String   @id @default(cuid())
+  venueId          String
   /// Zone type: STAND | BLOCK | ROOM | PITCH_SQUARE | GATE | ENTRANCE | EXIT
-  zoneType     String
+  zoneType         String
   /// Unique zone code within the venue, e.g. "A", "BLOCK-3", "GATE-2"
-  code         String
+  code             String
   /// Display name, e.g. "North Stand", "Block C", "Main Gate"
-  name         String
+  name             String
   /// Capacity of this zone (for stands, rooms, etc.)
-  capacity     Int?
+  capacity         Int?
   /// Access control: whether this zone requires special access
-  accessControlled Boolean @default(false)
+  accessControlled Boolean  @default(false)
   /// QR code or reference for this zone
-  qrReference  String?
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  tenantId     String
+  qrReference      String?
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  tenantId         String
 
-  @@unique([tenantId, venueId, code])
-  @@index([tenantId, venueId])
-
-  venue        Venue    @relation(fields: [tenantId, venueId], references: [tenantId, id], onDelete: Cascade)
-  assets       VenueAsset[]
+  venue  Venue        @relation(fields: [tenantId, venueId], references: [tenantId, id], onDelete: Cascade)
+  assets VenueAsset[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant   @relation("VenueZoneTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("VenueZoneTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, venueId, code])
   @@unique([tenantId, id])
+  @@index([tenantId, venueId])
 }
 
 /// A venue asset: a seat, piece of equipment, or physical item within a venue zone.
 /// Assets are tracked for maintenance, warranty, and failure history.
 model VenueAsset {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   zoneId       String
   /// Asset type: SEAT | LIGHT | SPEAKER | CAMERA | SCOREBOARD | FLOODLIGHT | GENERATOR | OTHER
   assetType    String
@@ -3093,93 +3094,130 @@ model VenueAsset {
   /// Installation date
   installedOn  DateTime?
   /// Asset status: ACTIVE | MAINTENANCE | RETIRED | DAMAGED
-  status       String   @default("ACTIVE")
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  status       String    @default("ACTIVE")
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
   tenantId     String
 
-  @@unique([tenantId, zoneId, code])
-  @@index([tenantId, zoneId])
-  @@index([tenantId, assetType])
-
-  zone         VenueZone @relation(fields: [tenantId, zoneId], references: [tenantId, id], onDelete: Cascade)
-  inspections  VenueInspection[]
-  warranties   VenueWarranty[]
+  zone        VenueZone         @relation(fields: [tenantId, zoneId], references: [tenantId, id], onDelete: Cascade)
+  inspections VenueInspection[]
+  warranties  VenueWarranty[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant    @relation("VenueAssetTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("VenueAssetTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, zoneId, code])
   @@unique([tenantId, id])
+  @@index([tenantId, zoneId])
+  @@index([tenantId, assetType])
 }
 
 /// A venue inspection: a scheduled or ad-hoc check of a venue asset or zone.
 /// Inspections record the condition, any defects found, and whether the asset is fit for use.
 model VenueInspection {
-  id           String   @id @default(cuid())
-  assetId      String?
-  zoneId       String?
+  id               String    @id @default(cuid())
+  assetId          String?
+  zoneId           String?
   /// Inspection type: SCHEDULED | AD_HOC | PRE_EVENT | POST_EVENT | ANNUAL
-  inspectionType String
+  inspectionType   String
   /// Inspector (user) who performed the inspection
-  inspectorId  String
+  inspectorId      String
   /// Inspection date
-  inspectedOn  DateTime @default(now())
+  inspectedOn      DateTime  @default(now())
   /// Condition: GOOD | FAIR | POOR | CRITICAL
-  condition    String
+  condition        String
   /// Defects or issues found (free text or structured JSON)
-  defects      Json?
+  defects          Json?
   /// Whether the asset/zone is fit for use
-  fitForUse    Boolean  @default(true)
+  fitForUse        Boolean   @default(true)
   /// Next inspection due date
   nextInspectionOn DateTime?
   /// Notes
-  notes        String?
-  createdAt    DateTime @default(now())
-  tenantId     String
+  notes            String?
+  createdAt        DateTime  @default(now())
+  tenantId         String
 
+  asset     VenueAsset? @relation(fields: [tenantId, assetId], references: [tenantId, id], onDelete: Cascade)
+  inspector User        @relation("VenueInspectionInspector", fields: [inspectorId], references: [id], onDelete: Restrict)
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant Tenant @relation("VenueInspectionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
   @@index([tenantId, inspectedOn])
   @@index([tenantId, assetId])
   @@index([tenantId, zoneId])
-
-  asset        VenueAsset?  @relation(fields: [tenantId, assetId], references: [tenantId, id], onDelete: Cascade)
-  inspector    User         @relation("VenueInspectionInspector", fields: [inspectorId], references: [id], onDelete: Restrict)
-
-  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant       @relation("VenueInspectionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
-  @@unique([tenantId, id])
 }
 
 /// A venue warranty or AMC (Annual Maintenance Contract) for an asset.
 /// Warranties track coverage period, provider, and renewal dates.
 model VenueWarranty {
-  id           String   @id @default(cuid())
-  assetId      String
+  id            String   @id @default(cuid())
+  assetId       String
   /// Warranty type: MANUFACTURER | AMC | INSURANCE | EXTENDED
-  warrantyType String
+  warrantyType  String
   /// Provider or vendor name
-  provider     String
+  provider      String
   /// Warranty/contract reference number
-  reference    String?
+  reference     String?
   /// Coverage start date
   coverageStart DateTime
   /// Coverage end date
-  coverageEnd  DateTime
+  coverageEnd   DateTime
   /// What is covered (free text)
-  coverage     String?
+  coverage      String?
   /// Cost of the warranty/contract
-  cost         Decimal?  @db.Decimal(10, 2)
+  cost          Decimal? @db.Decimal(10, 2)
   /// Whether this warranty is currently active
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  tenantId     String
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  tenantId      String
 
-  @@index([tenantId, assetId])
-  @@index([tenantId, coverageEnd])
-
-  asset        VenueAsset @relation(fields: [tenantId, assetId], references: [tenantId, id], onDelete: Cascade)
+  asset VenueAsset @relation(fields: [tenantId, assetId], references: [tenantId, id], onDelete: Cascade)
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  tenant       Tenant     @relation("VenueWarrantyTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  tenant Tenant @relation("VenueWarrantyTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
   @@unique([tenantId, id])
+  @@index([tenantId, assetId])
+  @@index([tenantId, coverageEnd])
+}
+
+/// A dated relationship between a person and an organisational unit: an apex member of the state
+/// association, or a member of a district.
+///
+/// Membership is a record rather than a flag on the person. Someone who serves two districts has
+/// two rows; a term that ends carries an end date instead of the row being deleted. That is what
+/// makes "who represented what, and when" answerable later, which a boolean column cannot.
+model PersonMembership {
+  id        String    @id @default(cuid())
+  personId  String
+  /// The unit represented: an ASSOCIATION for an apex member, a DISTRICT otherwise.
+  orgUnitId String
+  /// APEX_MEMBER | DISTRICT_MEMBER
+  role      String
+  startsOn  DateTime
+  endsOn    DateTime?
+  /// ACTIVE | ENDED | SUSPENDED
+  status    String    @default("ACTIVE")
+  /// Position held within the unit, e.g. "Treasurer".
+  position  String?
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  tenantId  String
+
+  person  Person  @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
+  orgUnit OrgUnit @relation("PersonMembershipOrgUnit", fields: [tenantId, orgUnitId], references: [tenantId, id], onDelete: Restrict)
+
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant Tenant @relation("PersonMembershipTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, role])
+  @@index([tenantId, orgUnitId])
+  @@index([tenantId, personId])
+  @@index([tenantId, status])
 }
