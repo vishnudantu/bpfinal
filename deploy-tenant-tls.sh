@@ -10,7 +10,7 @@
 
 set -euo pipefail
 
-IMAGE_TAG="7995e5f"
+IMAGE_TAG="authfix"
 NEW_IMAGE="behindplay-app:${IMAGE_TAG}"
 TARBALL="/tmp/behindplay-app-${IMAGE_TAG}.tar.gz"
 
