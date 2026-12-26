@@ -126,6 +126,11 @@ model Tenant {
   activityRows                Activity[]                @relation("ActivityTenant")
   activityParticipantRows     ActivityParticipant[]     @relation("ActivityParticipantTenant")
   activityResourceRows        ActivityResource[]        @relation("ActivityResourceTenant")
+  meetingRows                 Meeting[]                 @relation("MeetingTenant")
+  agendaItemRows              AgendaItem[]              @relation("AgendaItemTenant")
+  meetingDecisionRows         MeetingDecision[]         @relation("MeetingDecisionTenant")
+  meetingActionRows           MeetingAction[]           @relation("MeetingActionTenant")
+  meetingAttendanceRows       MeetingAttendance[]       @relation("MeetingAttendanceTenant")
   sessionAttendanceRows       SessionAttendance[]       @relation("SessionAttendanceTenant")
   skillBaselineRows           SkillBaseline[]           @relation("SkillBaselineTenant")
   developmentPlanRows         DevelopmentPlan[]         @relation("DevelopmentPlanTenant")
@@ -344,6 +349,7 @@ model OrgUnit {
   academyCohorts       AcademyCohort[]       @relation("AcademyCohortOrgUnit")
   personMemberships    PersonMembership[]    @relation("PersonMembershipOrgUnit")
   activities           Activity[]            @relation("ActivityOrgUnit")
+  meetings             Meeting[]             @relation("MeetingOrgUnit")
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
   tenant Tenant @relation("OrgUnitTenant", fields: [tenantId], references: [id], onDelete: Restrict)
@@ -1899,10 +1905,12 @@ model Person {
   skillBaselines     SkillBaseline[]
   developmentPlans   DevelopmentPlan[]
   memberships        PersonMembership[]
+  ownedActions       MeetingAction[]      @relation("MeetingActionOwner")
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
   tenant              Tenant                @relation("PersonTenant", fields: [tenantId], references: [id], onDelete: Restrict)
   ActivityParticipant ActivityParticipant[]
+  MeetingAttendance   MeetingAttendance[]
 
   @@unique([tenantId, id])
   @@index([tenantId, fullName])
@@ -1958,8 +1966,8 @@ model Season {
   cohorts       AcademyCohort[]
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
-  activities Activity[] @relation("ActivitySeason")
-  tenant     Tenant     @relation("SeasonTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  activities       Activity[]          @relation("ActivitySeason")
+  tenant           Tenant              @relation("SeasonTenant", fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@unique([tenantId, code])
   @@unique([tenantId, id])
@@ -3323,4 +3331,169 @@ model ActivityResource {
   @@unique([tenantId, id])
   @@index([tenantId, activityId])
   @@index([tenantId, kind])
+}
+
+/// An Apex Council or committee meeting.
+///
+/// A meeting is the unit that turns discussion into institutional history: what was proposed,
+/// what was decided, what changed later and what remains unfinished. Keeping the agenda, the
+/// decisions and the follow-up actions on one meeting means a new office holder can read the
+/// subject and inherit that understanding, rather than reconstructing it from a filing cabinet.
+///
+/// Minutes are recorded, then reviewed, then adopted. Adoption is a separate recorded act from
+/// writing the minutes — an association's authority comes from the adoption, not the draft.
+model Meeting {
+  id          String    @id @default(cuid())
+  /// APEX_COUNCIL | EXECUTIVE | COMMITTEE | SUB_COMMITTEE | OTHER
+  kind        String
+  title       String
+  /// The body's own reference for the sitting, e.g. "AC/2026/04".
+  reference   String?
+  heldOn      DateTime?
+  venue       String?
+  /// SCHEDULED | MINUTES_DRAFTED | MINUTES_ADOPTED | CANCELLED
+  status      String    @default("SCHEDULED")
+  /// Who chaired it, recorded after the fact.
+  chairNote   String?
+  /// The minutes as adopted. Null until adopted.
+  minutes     String?
+  adoptedOn   DateTime?
+  /// Uncertainty a reader must not lose: a date or an approval status that is not certain.
+  /// Scanned historical minutes routinely carry this, and pretending otherwise is worse than
+  /// recording it.
+  uncertainty String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  tenantId    String
+
+  orgUnit     OrgUnit?            @relation("MeetingOrgUnit", fields: [tenantId, orgUnitId], references: [tenantId, id], onDelete: SetNull)
+  orgUnitId   String?
+  tenant      Tenant              @relation("MeetingTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  agendaItems AgendaItem[]
+  decisions   MeetingDecision[]
+  actions     MeetingAction[]
+  attendees   MeetingAttendance[]
+
+  @@unique([tenantId, reference])
+  @@unique([tenantId, id])
+  @@index([tenantId, kind])
+  @@index([tenantId, status])
+  @@index([tenantId, heldOn])
+}
+
+/// A matter on a meeting's agenda. Items are ordered, and a matter carried over from an earlier
+/// meeting points at the meeting it came from — which is how "brought forward" stays traceable.
+model AgendaItem {
+  id            String   @id @default(cuid())
+  meetingId     String
+  position      Int
+  title         String
+  /// FOR_DECISION | FOR_INFORMATION | FOR_DISCUSSION | FROM_PREVIOUS
+  purpose       String   @default("FOR_DISCUSSION")
+  /// What is actually being asked of the meeting.
+  matter        String?
+  /// Set when this item was carried over from an earlier meeting.
+  carriedFromId String?
+  /// Whether the item was reached, and the outcome.
+  /// PENDING | TAKEN | DEFERRED | NOTED | WITHDRAWN
+  outcome       String   @default("PENDING")
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  tenantId      String
+
+  meeting     Meeting           @relation(fields: [tenantId, meetingId], references: [tenantId, id], onDelete: Cascade)
+  carriedFrom AgendaItem?       @relation("AgendaItemCarriedFrom", fields: [tenantId, carriedFromId], references: [tenantId, id], onDelete: SetNull)
+  carriedTo   AgendaItem[]      @relation("AgendaItemCarriedFrom")
+  decisions   MeetingDecision[]
+  tenant      Tenant            @relation("AgendaItemTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, meetingId, position])
+  @@unique([tenantId, id])
+  @@index([tenantId, meetingId])
+}
+
+/// A decision the meeting took. Immutable once recorded: a decision that changes is superseded by
+/// a new one, never edited, because the record of what the body decided is the whole value.
+model MeetingDecision {
+  id                  String   @id @default(cuid())
+  meetingId           String
+  agendaItemId        String?
+  /// The decision as recorded, in the association's own words.
+  resolution          String
+  /// APPROVED | REJECTED | DEFERRED | NOTED
+  disposition         String
+  /// Conditions attached to the decision, if any.
+  conditions          String?
+  /// The reference of an authorised resolution issued from it, e.g. "RES/2026/112".
+  resolutionReference String?
+  takenOn             DateTime @default(now())
+  createdAt           DateTime @default(now())
+  tenantId            String
+
+  meeting    Meeting         @relation(fields: [tenantId, meetingId], references: [tenantId, id], onDelete: Cascade)
+  agendaItem AgendaItem?     @relation(fields: [tenantId, agendaItemId], references: [tenantId, id], onDelete: SetNull)
+  tenant     Tenant          @relation("MeetingDecisionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+  actions    MeetingAction[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, meetingId])
+  @@index([tenantId, disposition])
+}
+
+/// A follow-up responsibility arising from a meeting. Tracked to closure, because an action that
+/// is recorded and never chased is how a decision becomes a memory.
+model MeetingAction {
+  id          String    @id @default(cuid())
+  meetingId   String
+  decisionId  String?
+  /// What has to happen.
+  title       String
+  /// Who is responsible. A person, not a role — an action with no name is an action nobody owns.
+  ownerId     String?
+  dueOn       DateTime?
+  /// OPEN | IN_PROGRESS | DONE | CANCELLED
+  status      String    @default("OPEN")
+  /// Recorded when the action is closed: what was actually done.
+  closureNote String?
+  closedOn    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  tenantId    String
+
+  meeting  Meeting          @relation(fields: [tenantId, meetingId], references: [tenantId, id], onDelete: Cascade)
+  decision MeetingDecision? @relation(fields: [tenantId, decisionId], references: [tenantId, id], onDelete: SetNull)
+  /// The person responsible. An action with no name on it is an action nobody owns, so the owner
+  /// is a real reference rather than a bare id the reader has to resolve elsewhere.
+  owner    Person?          @relation("MeetingActionOwner", fields: [tenantId, ownerId], references: [tenantId, id], onDelete: SetNull)
+  tenant   Tenant           @relation("MeetingActionTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status])
+  @@index([tenantId, dueOn])
+  @@index([tenantId, ownerId])
+}
+
+/// Who attended a meeting, and whether they declared a conflict. A conflict is recorded rather
+/// than assumed away: it is the evidence that a decision was taken legitimately.
+model MeetingAttendance {
+  id               String   @id @default(cuid())
+  meetingId        String
+  personId         String
+  /// MEMBER | OBSERVER | INVITEE | SECRETARY
+  capacity         String   @default("MEMBER")
+  /// PRESENT | ABSENT | APOLOGY
+  attendance       String   @default("PRESENT")
+  /// Declared conflict of interest, if any.
+  conflictDeclared String?
+  createdAt        DateTime @default(now())
+  tenantId         String
+
+  meeting  Meeting @relation(fields: [tenantId, meetingId], references: [tenantId, id], onDelete: Cascade)
+  person   Person  @relation(fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
+  tenant   Tenant  @relation("MeetingAttendanceTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, meetingId, personId])
+  @@unique([tenantId, id])
+  @@index([tenantId, meetingId])
 }
