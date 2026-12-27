@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the `people` release to the STAGING stack.
+# Deploy the `governance` release to the STAGING stack.
 #
 # Run on the VPS as the deploy user — no sudo needed; the staging tree is owned by this user and
 # the docker socket is reachable without it.
@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-IMAGE_TAG="people"
+IMAGE_TAG="governance"
 APP_IMAGE="behindplay-app:${IMAGE_TAG}"
 MIGRATE_IMAGE="behindplay-migrate:${IMAGE_TAG}"
 
