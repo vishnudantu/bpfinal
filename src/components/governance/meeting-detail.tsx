@@ -11,9 +11,9 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { formatDate } from "@/lib/utils"
 import {
-  ACTION_TONE, DISPOSITION_TONE, actionSchema, closeSchema, decisionSchema,
+  ACTION_TONE, DISPOSITION_TONE, actionSchema, closeSchema, decisionSchema, isClosed, isOverdue,
   type Meeting,
-} from "@/app/meetings/page"
+} from "@/components/governance/shared"
 
 interface MeetingDetailProps {
   meeting: Meeting
@@ -221,8 +221,8 @@ export function MeetingDetail({ meeting, onChanged, canWrite }: MeetingDetailPro
         ) : (
           <ul className="mt-2 space-y-2">
             {meeting.actions.map((action) => {
-              const closed = action.status === "DONE" || action.status === "CANCELLED"
-              const overdue = !closed && action.dueOn ? new Date(action.dueOn).getTime() < Date.now() : false
+              const closed = isClosed(action.status)
+              const overdue = isOverdue(action.dueOn, action.status)
               return (
                 <li key={action.id} className="rounded-md border p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">

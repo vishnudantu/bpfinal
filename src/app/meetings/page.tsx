@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import { Plus, Gavel, ListChecks, X } from "lucide-react"
-import { z } from "zod"
 import { useSession } from "@/hooks/use-session"
 import { MainLayout } from "@/components/layout/main-layout"
 import { PageHeader } from "@/components/operations/page-header"
@@ -17,99 +16,11 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatDate } from "@/lib/utils"
 import { MeetingDetail } from "@/components/governance/meeting-detail"
+import {
+  ACTION_TONE, MEETING_KINDS, STATUS_TONE, conveneSchema,
+  type Meeting, type OpenAction,
+} from "@/components/governance/shared"
 
-interface PersonRef { id: string; fullName: string }
-interface DecisionRef {
-  id: string
-  disposition: string
-  resolution: string
-  conditions: string | null
-  resolutionReference: string | null
-  agendaItemId: string | null
-  takenOn: string
-}
-interface AgendaRow {
-  id: string
-  position: number
-  title: string
-  purpose: string
-  matter: string | null
-  outcome: string
-  decisions: DecisionRef[]
-}
-interface ActionRow { id: string; title: string; status: string; dueOn: string | null; closureNote: string | null; owner: PersonRef | null }
-interface AttendeeRow { id: string; capacity: string; attendance: string; conflictDeclared: string | null; person: PersonRef }
-
-export interface Meeting {
-  id: string
-  kind: string
-  title: string
-  reference: string | null
-  heldOn: string | null
-  venue: string | null
-  status: string
-  minutes: string | null
-  adoptedOn: string | null
-  uncertainty: string | null
-  orgUnit: { id: string; name: string } | null
-  agendaItems: AgendaRow[]
-  decisions: DecisionRef[]
-  actions: ActionRow[]
-  attendees: AttendeeRow[]
-}
-
-interface OpenAction extends ActionRow {
-  meeting: { id: string; title: string; heldOn: string | null; reference: string | null }
-}
-
-export const MEETING_KINDS = ["APEX_COUNCIL", "EXECUTIVE", "COMMITTEE", "SUB_COMMITTEE", "OTHER"]
-export const MEETING_STATUSES = ["SCHEDULED", "MINUTES_DRAFTED", "MINUTES_ADOPTED", "CANCELLED"]
-
-export const STATUS_TONE: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
-  SCHEDULED: "secondary",
-  MINUTES_DRAFTED: "outline",
-  MINUTES_ADOPTED: "default",
-  CANCELLED: "destructive",
-}
-
-export const DISPOSITION_TONE: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
-  APPROVED: "default",
-  REJECTED: "destructive",
-  DEFERRED: "secondary",
-  NOTED: "outline",
-}
-
-export const ACTION_TONE: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
-  OPEN: "secondary",
-  IN_PROGRESS: "default",
-  DONE: "outline",
-  CANCELLED: "destructive",
-}
-
-export const conveneSchema = z.object({
-  kind: z.enum(MEETING_KINDS as [string, ...string[]]),
-  title: z.string().trim().min(3, "Give the meeting a title"),
-  heldOn: z.string().optional(),
-  venue: z.string().trim().optional(),
-  reference: z.string().trim().optional(),
-})
-
-export const decisionSchema = z.object({
-  resolution: z.string().trim().min(10, "A resolution needs at least a sentence"),
-  disposition: z.enum(["APPROVED", "REJECTED", "DEFERRED", "NOTED"]),
-  resolutionReference: z.string().trim().optional(),
-})
-
-export const actionSchema = z.object({
-  title: z.string().trim().min(5, "Say what has to happen"),
-  ownerId: z.string().trim().optional(),
-  dueOn: z.string().optional(),
-})
-
-export const closeSchema = z.object({
-  status: z.enum(["DONE", "CANCELLED"]),
-  closureNote: z.string().trim().min(3, "Record what was done before closing"),
-})
 
 const openApi = async <T,>(url: string, init?: RequestInit): Promise<T> => {
   const response = await fetch(url, { cache: "no-store", ...init })
