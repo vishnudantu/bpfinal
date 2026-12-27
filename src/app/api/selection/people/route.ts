@@ -9,7 +9,15 @@ export const GET = withApiHandler(async (_request: NextRequest, session) => {
   if (!hasPermission(session.permissions, 'person:read')) {
     return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 })
   }
-  const people = await prisma.person.findMany({ orderBy: { fullName: 'asc' }, take: 200 })
+  // Only people who actually have a player profile. Before the split this listed every Person,
+  // so an administrator who had never held a bat appeared in the players register with an empty
+  // batting hand. "Players" now means players.
+  const people = await prisma.person.findMany({
+    where: { playerProfile: { isNot: null } },
+    orderBy: { fullName: 'asc' },
+    take: 200,
+    include: { playerProfile: true },
+  })
   return NextResponse.json({ success: true, people })
 })
 

@@ -64,6 +64,7 @@ export const TENANT_OWNED_MODELS = [
   'Person',
   'PersonGuardian',
   'PersonMembership',
+  'PlayerProfile',
   'PlayerRegistration',
   'PlayerTransfer',
   'Position',

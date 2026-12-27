@@ -87,7 +87,7 @@ export const selectionSchema = z.object({
 
 export type SelectionTx = Pick<
   Prisma.TransactionClient,
-  'person' | 'personGuardian' | 'season' | 'nomination' | 'eligibilityCheck' | 'assessment' | 'recusal' | 'selection' | 'squad' | 'squadMember' | 'squadHandover' | 'user'
+  'person' | 'playerProfile' | 'personGuardian' | 'season' | 'nomination' | 'eligibilityCheck' | 'assessment' | 'recusal' | 'selection' | 'squad' | 'squadMember' | 'squadHandover' | 'user'
 >
 
 type Actor = { userId: string }
@@ -105,18 +105,32 @@ export async function registerPerson(
   input: unknown,
 ) {
   const data = personSchema.parse(input)
-  return tx.person.create({
+  const person = await tx.person.create({
     data: ownedByTenant({
       fullName: data.fullName,
       nameVariants: data.nameVariants ?? [],
       dateOfBirth: data.dateOfBirth ?? null,
+      contactPermissions: Prisma.JsonNull,
+    }),
+  })
+
+  // The cricket attributes still arrive on the same request — that is the caller's contract and it
+  // has not changed — but they are stored on a profile rather than on the person. Only a profile
+  // is created when there is something to put in it, so an administrator added here has none.
+  const hasCricket = Boolean(
+    data.playingRoles?.length || data.battingHand || data.bowlingStyle || data.homeDistrict,
+  )
+  if (!hasCricket) return person
+
+  return tx.playerProfile.create({
+    data: ownedByTenant({
+      personId: person.id,
       playingRoles: data.playingRoles ?? [],
       battingHand: data.battingHand ?? null,
       bowlingStyle: data.bowlingStyle ?? null,
       homeDistrict: data.homeDistrict ?? null,
-      contactPermissions: Prisma.JsonNull,
     }),
-  })
+  }).then((profile: { id: string }) => ({ ...person, playerProfile: profile }))
 }
 
 export async function createSeason(
@@ -336,7 +350,15 @@ export async function publishedSquad(tx: SelectionTx, squadId: string) {
       season: { select: { code: true, name: true, category: true, seasonYear: true } },
       members: {
         include: {
-          person: { select: { id: true, fullName: true, playingRoles: true, battingHand: true, bowlingStyle: true, homeDistrict: true } },
+          person: {
+            select: {
+              id: true,
+              fullName: true,
+              playerProfile: {
+                select: { playingRoles: true, battingHand: true, bowlingStyle: true, homeDistrict: true },
+              },
+            },
+          },
         },
       },
     },

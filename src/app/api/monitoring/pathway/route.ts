@@ -15,7 +15,13 @@ export const GET = withApiHandler(async (request: NextRequest, _session) => {
     orderBy: [{ season: { seasonYear: 'desc' } }, { person: { fullName: 'asc' } }],
     take: 200,
     include: {
-      person: { select: { id: true, fullName: true, homeDistrict: true } },
+      person: {
+        select: {
+          id: true,
+          fullName: true,
+          playerProfile: { select: { homeDistrict: true } },
+        },
+      },
       season: { select: { id: true, code: true, category: true, seasonYear: true } },
     },
   })
@@ -35,7 +41,7 @@ export const GET = withApiHandler(async (request: NextRequest, _session) => {
     return {
       personId: r.personId,
       name: r.person.fullName,
-      district: r.person.homeDistrict,
+      district: r.person.playerProfile?.homeDistrict ?? null,
       season: r.season.code,
       category: r.season.category,
       registered: r.status,

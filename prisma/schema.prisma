@@ -83,6 +83,7 @@ model Tenant {
   roleGrantRows               RoleGrant[]               @relation("RoleGrantTenant")
   documentRows                Document[]                @relation("DocumentTenant")
   documentVersionRows         DocumentVersion[]         @relation("DocumentVersionTenant")
+  playerProfileRows           PlayerProfile[]           @relation("PlayerProfileTenant")
   personRows                  Person[]                  @relation("PersonTenant")
   personGuardianRows          PersonGuardian[]          @relation("PersonGuardianTenant")
   seasonRows                  Season[]                  @relation("SeasonTenant")
@@ -1874,10 +1875,6 @@ model Person {
   fullName           String
   nameVariants       String[]  @default([])
   dateOfBirth        DateTime?
-  playingRoles       String[]  @default([])
-  battingHand        String?
-  bowlingStyle       String?
-  homeDistrict       String?
   contactPermissions Json?
   /// UNVERIFIED | IN_REVIEW | VERIFIED
   verificationStatus String    @default("UNVERIFIED")
@@ -1906,6 +1903,8 @@ model Person {
   developmentPlans   DevelopmentPlan[]
   memberships        PersonMembership[]
   ownedActions       MeetingAction[]      @relation("MeetingActionOwner")
+  /// Present only for people who play. Null for an administrator, an umpire, a guardian.
+  playerProfile      PlayerProfile?      @relation("PlayerProfilePerson")
 
   /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
   tenant              Tenant                @relation("PersonTenant", fields: [tenantId], references: [id], onDelete: Restrict)
@@ -1942,6 +1941,37 @@ model PersonGuardian {
 
 /// A season, e.g. the U19 2026-27 season, with its eligibility rule. Nomination, assessment,
 /// selection and squad all hang off this.
+/// The cricket identity of a person, separate from the person.
+///
+/// A person is a human: a name, a date of birth, a login if they have one. What a human does is
+/// recorded elsewhere — a PlayerProfile if they play, an Official record if they officiate, a
+/// PersonMembership if they hold a position. Only players carry batting hand, bowling style and
+/// playing roles, so those live here rather than on every person's row.
+///
+/// Before this split, `Person` held those columns directly, which meant a district administrator
+/// who had never held a bat still had a batting hand. The profile is optional and one-per-person.
+model PlayerProfile {
+  id           String    @id @default(cuid())
+  personId     String
+  /// RIGHT_HANDED_BAT | LEFT_HANDED_BAT
+  battingHand  String?
+  bowlingStyle String?
+  /// BATTER | BOWLER | ALL_ROUNDER | WICKET_KEEPER | and any the association defines.
+  playingRoles String[]  @default([])
+  homeDistrict String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  tenantId     String
+
+  person Person @relation("PlayerProfilePerson", fields: [tenantId, personId], references: [tenantId, id], onDelete: Cascade)
+  /// Every row belongs to a tenant that exists: the database refuses an unknown tenant.
+  tenant Tenant @relation("PlayerProfileTenant", fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, personId])
+  @@unique([tenantId, id])
+  @@index([tenantId, homeDistrict])
+}
+
 model Season {
   id              String    @id @default(cuid())
   code            String

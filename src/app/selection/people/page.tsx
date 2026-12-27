@@ -20,6 +20,7 @@ interface Person {
   id: string
   fullName: string
   playingRoles: string[]
+  playerProfile: { playingRoles: string[]; battingHand: string | null; bowlingStyle: string | null; homeDistrict: string | null } | null
   battingHand: string | null
   bowlingStyle: string | null
   homeDistrict: string | null
@@ -120,9 +121,9 @@ export default function PeoplePage() {
                   {people.map((p) => (
                     <TableRow key={p.id}>
                       <TableCell className="font-medium">{p.fullName}</TableCell>
-                      <TableCell className="text-muted-foreground">{p.playingRoles.length ? p.playingRoles.join(", ") : "—"}</TableCell>
-                      <TableCell className="text-muted-foreground">{p.homeDistrict ?? "—"}</TableCell>
-                      <TableCell className="text-muted-foreground">{p.battingHand ?? "—"}</TableCell>
+                      <TableCell className="text-muted-foreground">{(p.playerProfile?.playingRoles.length ? p.playerProfile.playingRoles.join(", ") : "—")}</TableCell>
+                      <TableCell className="text-muted-foreground">{p.playerProfile?.homeDistrict ?? "—"}</TableCell>
+                      <TableCell className="text-muted-foreground">{p.playerProfile?.battingHand ?? "—"}</TableCell>
                       <TableCell><Badge variant={p.verificationStatus === "VERIFIED" ? "success" : p.verificationStatus === "IN_REVIEW" ? "info" : "secondary"}>{VERIFY[p.verificationStatus] ?? p.verificationStatus}</Badge></TableCell>
                       <TableCell className="text-right text-muted-foreground">{formatDate(p.createdAt)}</TableCell>
                     </TableRow>
