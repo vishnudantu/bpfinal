@@ -20,12 +20,14 @@ export function PageHeader({
   refreshing,
 }: PageHeaderProps) {
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-cricket-blue via-cricket-blue-dark to-cricket-blue-dark p-6 shadow-cricket">
-      <div className="pointer-events-none absolute inset-0 bg-gradient-mesh opacity-40" aria-hidden="true" />
-      <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-cricket-gold/20 blur-3xl" aria-hidden="true" />
+    <div className="surface-brand relative overflow-hidden rounded-2xl p-6 shadow-lg">
+      {/* The gradient carries the page, so anything on it is white. The mesh and the bloom sit
+          above it and below the text, which is why both are pointer-events-none and aria-hidden. */}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-mesh opacity-30 mix-blend-overlay" aria-hidden="true" />
+      <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/20 blur-3xl" aria-hidden="true" />
       <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-cricket-gold">{eyebrow}</p>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-white/80">{eyebrow}</p>
           <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">{title}</h1>
           <p className="mt-1.5 max-w-3xl text-sm text-white/70">{description}</p>
         </div>

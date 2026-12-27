@@ -19,7 +19,16 @@ const TableHeader = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
 >(({ className, ...props }, ref) => (
-  <thead ref={ref} className={cn("[&_tr]:border-b", className)} {...props} />
+  <thead
+    ref={ref}
+    className={cn(
+      // Sticky so a long register keeps its column labels while scrolling. The wrapper above
+      // already clips with overflow-hidden, so the header pins to the card rather than the page.
+      "sticky top-0 z-10 bg-muted/60 backdrop-blur-sm [&_tr]:border-b",
+      className,
+    )}
+    {...props}
+  />
 ))
 TableHeader.displayName = "TableHeader"
 
@@ -57,7 +66,7 @@ const TableRow = React.forwardRef<
   <tr
     ref={ref}
     className={cn(
-      "border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted",
+      "border-b border-border/60 transition-colors duration-150 hover:bg-muted/60 data-[state=selected]:bg-muted/80",
       className
     )}
     {...props}
@@ -72,7 +81,9 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "h-10 px-3 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0",
+      // A column label is not body text. Uppercase and tracked, it reads as a heading at a
+      // glance and stops competing with the rows beneath it.
+      "h-10 px-3 text-left align-middle text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80 [&:has([role=checkbox])]:pr-0",
       className
     )}
     {...props}

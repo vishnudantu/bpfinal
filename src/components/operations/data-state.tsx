@@ -90,10 +90,19 @@ interface EmptyStateProps {
 
 export function EmptyState({ title, description, action, icon, onClear }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center px-5 py-12 text-center">
-      {icon && <div className="mb-3 text-muted-foreground/60" aria-hidden="true">{icon}</div>}
-      <h3 className="font-semibold">{title}</h3>
-      <p className="mt-1 max-w-md text-sm text-muted-foreground">{description}</p>
+    <div className="flex flex-col items-center justify-center px-5 py-14 text-center">
+      {/* The icon sits on a soft brand wash rather than floating: an empty screen should still
+          look like part of the product rather than like a page that failed to render. */}
+      {icon && (
+        <div
+          className="surface-brand-soft mb-4 flex h-14 w-14 items-center justify-center rounded-2xl text-primary"
+          aria-hidden="true"
+        >
+          {icon}
+        </div>
+      )}
+      <h3 className="text-base font-semibold tracking-tight">{title}</h3>
+      <p className="mt-1.5 max-w-md text-sm leading-relaxed text-muted-foreground">{description}</p>
       {onClear && (
         <Button type="button" variant="outline" size="sm" className="mt-4" onClick={onClear}>
           Clear filters
