@@ -132,6 +132,7 @@ const navigation: NavGroup[] = [
   {
     title: "Platform",
     items: [
+      { title: "Tenants", href: "/platform/tenants", icon: Building2, platformOnly: true },
       { title: "Onboard tenant", href: "/platform/onboard", icon: UserPlus, platformOnly: true },
     ],
   },
