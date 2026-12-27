@@ -41,7 +41,7 @@ export function MetricCard({
       animate="visible"
       whileHover={{ y: -2 }}
       className={cn(
-        "group relative overflow-hidden rounded-xl border border-border/60 bg-card shadow-card",
+        "group glass relative overflow-hidden rounded-xl shadow-card",
         "transition-shadow duration-200 hover:shadow-card-hover",
       )}
     >

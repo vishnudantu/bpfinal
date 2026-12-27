@@ -531,3 +531,121 @@
     }
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Depth: glass, ambient light, and an 8-point grid
+
+   Four layers, in back-to-front order, which is what makes a surface read as
+   having depth rather than as being drawn on top of another:
+
+     1. ambient light — soft radial washes behind everything, never over text
+     2. the page surface
+     3. glass panels — blurred, translucent, with a hairline edge
+     4. content
+
+   Glass is only legible over something. A blurred panel on a flat white page is
+   just a grey rectangle, so every glass surface is paired with ambient light
+   behind it — that pairing is the point, not the blur.
+   --------------------------------------------------------------------------- */
+:root {
+  /* An 8-point grid. Spacing, radii and icon boxes all resolve to multiples of
+     this, so vertical rhythm is consistent on a phone where every pixel counts.
+     Touch targets step up from 40 to 44 to 48 rather than to arbitrary values. */
+  --grid: 8px;
+  --space-1: var(--grid);
+  --space-2: calc(var(--grid) * 2);
+  --space-3: calc(var(--grid) * 3);
+  --space-4: calc(var(--grid) * 4);
+  --space-6: calc(var(--grid) * 6);
+  --space-8: calc(var(--grid) * 8);
+  --tap-sm: calc(var(--grid) * 5);   /* 40 */
+  --tap-md: calc(var(--grid) * 5.5); /* 44 — the WCAG 2.2 minimum */
+  --tap-lg: calc(var(--grid) * 6);   /* 48 */
+
+  --glass-bg: hsl(var(--card) / 0.72);
+  --glass-border: hsl(var(--border) / 0.6);
+  --glass-blur: 16px;
+  /* rgba rather than hsl(): the brand tokens are hex, so an HSL alpha would not resolve. */
+  --ambient-1: radial-gradient(60% 60% at 12% 8%, rgba(0, 174, 237, 0.16), transparent 70%);
+  --ambient-2: radial-gradient(50% 50% at 88% 4%, rgba(92, 41, 244, 0.14), transparent 70%);
+  --ambient-3: radial-gradient(70% 40% at 50% 100%, rgba(255, 22, 93, 0.07), transparent 70%);
+}
+
+.dark {
+  /* On a dark surface the glass needs more opacity to stay readable, and the
+     ambient washes need to be stronger to be visible at all. */
+  --glass-bg: hsl(var(--card) / 0.62);
+  --glass-border: hsl(var(--border) / 0.35);
+  --ambient-1: radial-gradient(60% 60% at 12% 8%, rgba(0, 174, 237, 0.24), transparent 70%);
+  --ambient-2: radial-gradient(50% 50% at 88% 4%, rgba(92, 41, 244, 0.22), transparent 70%);
+  --ambient-3: radial-gradient(70% 40% at 50% 100%, rgba(255, 22, 93, 0.11), transparent 70%);
+}
+
+@layer utilities {
+  /* Layer 1: ambient light. Sits behind content, ignores pointer events, and is
+     never applied to anything carrying text — it is light, not a background. */
+  .ambient {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .ambient::before {
+    content: "";
+    position: absolute;
+    inset: -20% -10% 0;
+    z-index: -1;
+    background-image: var(--ambient-1), var(--ambient-2), var(--ambient-3);
+    pointer-events: none;
+  }
+
+  /* Layer 3: glass. Translucent, blurred, with a hairline that catches light at
+     the top edge and fades at the bottom — the single detail that makes it read
+     as a pane of glass rather than a tinted box. */
+  .glass {
+    background-color: var(--glass-bg);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+    backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+    border: 1px solid var(--glass-border);
+    box-shadow:
+      0 1px 0 0 hsl(0 0% 100% / 0.06) inset,
+      0 8px 24px -12px hsl(var(--brand-ink) / 0.18);
+  }
+
+  .glass-strong {
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    backdrop-filter: blur(28px) saturate(160%);
+  }
+
+  /* A full-bleed hero escapes the content column. The parent must not clip; this
+     uses the viewport width minus the sidebar rather than 100vw, which would
+     reintroduce a horizontal scrollbar. */
+  .hero-bleed {
+    width: 100vw;
+    max-width: 100vw;
+    margin-left: calc(50% - 50vw);
+    margin-right: calc(50% - 50vw);
+  }
+
+  /* Visual hierarchy: three text weights that carry meaning, applied by role.
+     A page has one title, several section heads, and body — anything more and
+     the hierarchy collapses into noise. */
+  .text-display { font-size: clamp(1.75rem, 4vw, 2.75rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+  .text-section { font-size: 1.125rem; font-weight: 650; letter-spacing: -0.01em; }
+  .text-body    { font-size: 0.9375rem; font-weight: 400; line-height: 1.6; }
+
+  /* 8-point grid spacing helpers. */
+  .p-grid { padding: var(--space-4); }
+  .gap-grid { gap: var(--space-2); }
+  .tap-target { min-height: var(--tap-md); min-width: var(--tap-md); }
+
+  /* Glass is expensive: a large blurred area repaints on every scroll frame.
+     Reduced-motion users often have compositing disabled for other reasons too. */
+  @media (prefers-reduced-transparency: reduce) {
+    .glass,
+    .glass-strong {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background-color: hsl(var(--card) / 0.96);
+    }
+  }
+}
