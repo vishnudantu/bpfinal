@@ -16,7 +16,9 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { formatDateTime } from "@/lib/utils"
 
-interface SquadMember { role: string; person: { id: string; fullName: string; playingRoles: string[]; battingHand: string | null; bowlingStyle: string | null; homeDistrict: string | null } }
+// The cricket attributes live on the profile, not on the person. Declaring them flat here would
+// satisfy the compiler while the runtime value was undefined — which is how a squad page crashed.
+interface SquadMember { role: string; person: { id: string; fullName: string; playerProfile: { playingRoles: string[]; battingHand: string | null; bowlingStyle: string | null; homeDistrict: string | null } | null } }
 interface Squad { id: string; seasonCode: string; seasonName: string; category: string; seasonYear: number; revision: number; publishedAt: string; members: SquadMember[] }
 interface Person { id: string; fullName: string }
 interface Season { id: string; code: string; name: string }
@@ -116,9 +118,9 @@ export default function SelectionPage() {
                     {activeSquad.members.map((m) => (
                       <TableRow key={m.person.id}>
                         <TableCell className="font-medium">{m.person.fullName}</TableCell>
-                        <TableCell className="text-muted-foreground">{m.person.playingRoles.join(", ") || "—"}</TableCell>
-                        <TableCell className="text-muted-foreground">{m.person.battingHand ?? "—"}</TableCell>
-                        <TableCell className="text-muted-foreground">{m.person.homeDistrict ?? "—"}</TableCell>
+                        <TableCell className="text-muted-foreground">{m.person.playerProfile?.playingRoles.join(", ") || "—"}</TableCell>
+                        <TableCell className="text-muted-foreground">{m.person.playerProfile?.battingHand ?? "—"}</TableCell>
+                        <TableCell className="text-muted-foreground">{m.person.playerProfile?.homeDistrict ?? "—"}</TableCell>
                         <TableCell><Badge variant={m.role === "SELECTED" ? "success" : m.role === "RESERVE" ? "info" : "purple"}>{ROLE_LABEL[m.role] ?? m.role}</Badge></TableCell>
                       </TableRow>
                     ))}

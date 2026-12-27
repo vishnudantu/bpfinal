@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { formatDateTime } from "@/lib/utils"
 
-interface PersonRef { id: string; fullName: string; playingRoles: string[]; battingHand: string | null; bowlingStyle: string | null; homeDistrict: string | null }
+interface PersonRef { id: string; fullName: string; playerProfile: { playingRoles: string[]; battingHand: string | null; bowlingStyle: string | null; homeDistrict: string | null } | null }
 interface SquadMember { role: string; person: PersonRef }
 interface Squad { id: string; seasonId: string; seasonCode: string; seasonName: string; category: string; seasonYear: number; revision: number; publishedAt: string; members: SquadMember[] }
 interface ReviewQuestion { id: string; issue: string; status: string; raisedAt: string; person: { id: string; fullName: string }; alternative: { id: string; fullName: string } | null }
@@ -34,7 +34,7 @@ function roleBalance(members: SquadMember[]): Record<string, number> {
   const balance: Record<string, number> = {}
   for (const m of members) {
     if (m.role !== "SELECTED") continue
-    for (const role of m.person.playingRoles) {
+    for (const role of m.person.playerProfile?.playingRoles ?? []) {
       balance[role] = (balance[role] ?? 0) + 1
     }
   }
@@ -327,7 +327,7 @@ export default function SquadReviewPage() {
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>{profile?.person.fullName}</DialogTitle>
-            <DialogDescription>{profile?.person.playingRoles.join(", ") || "No role listed"} · {profile?.person.homeDistrict ?? "—"}</DialogDescription>
+            <DialogDescription>{profile?.person.playerProfile?.playingRoles.join(", ") || "No role listed"} · {profile?.person.playerProfile?.homeDistrict ?? "—"}</DialogDescription>
           </DialogHeader>
           {profile && performances[profile.person.id] && (
             <PerformanceDetail perf={performances[profile.person.id]} />
@@ -347,7 +347,7 @@ export default function SquadReviewPage() {
               <Card key={m.person.id} className="shadow-none">
                 <CardContent className="p-4">
                   <p className="font-medium">{m.person.fullName}</p>
-                  <p className="text-xs text-muted-foreground">{m.person.playingRoles.join(", ") || "—"}</p>
+                  <p className="text-xs text-muted-foreground">{m.person.playerProfile?.playingRoles.join(", ") || "—"}</p>
                   {performances[m.person.id] ? (
                     <dl className="mt-3 space-y-1 text-sm">
                       <CompareRow label="Innings" value={String(performances[m.person.id].batting.innings)} />
