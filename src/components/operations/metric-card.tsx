@@ -39,15 +39,25 @@ export function MetricCard({
       variants={variants}
       initial="hidden"
       animate="visible"
-      className="shadow-card hover:shadow-card-hover transition-shadow duration-200 border border-border/50"
+      whileHover={{ y: -2 }}
+      className={cn(
+        "group relative overflow-hidden rounded-xl border border-border/60 bg-card shadow-card",
+        "transition-shadow duration-200 hover:shadow-card-hover",
+      )}
     >
-      <CardContent className="flex items-center justify-between gap-3 p-4">
+      {/* A hairline of the brand gradient across the top edge. It gives every card the same
+          mark without putting a colour behind any text, which the cyan could not survive. */}
+      <span aria-hidden="true" className="surface-brand absolute inset-x-0 top-0 h-[3px] opacity-70 transition-opacity duration-200 group-hover:opacity-100" />
+
+      <CardContent className="flex items-center justify-between gap-3 p-4 pt-5">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground">{label}</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums tracking-tight">{typeof value === "number" ? formatNumber(value) : value}</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+          <p className="mt-1.5 text-3xl font-bold tabular-nums tracking-tight">
+            {typeof value === "number" ? formatNumber(value) : value}
+          </p>
           {description && <p className="mt-1 text-xs leading-4 text-muted-foreground">{description}</p>}
         </div>
-        <div className={cn("shrink-0 rounded-lg p-2.5 transition-transform duration-200 group-hover:scale-105", tones[tone])} aria-hidden="true">
+        <div className={cn("shrink-0 rounded-lg p-2.5 transition-transform duration-200 group-hover:scale-110", tones[tone])} aria-hidden="true">
           <Icon className="h-5 w-5" />
         </div>
       </CardContent>

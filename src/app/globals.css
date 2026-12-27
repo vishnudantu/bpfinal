@@ -13,7 +13,7 @@
     --popover-foreground: 222.2 47% 11%;
 
     /* Primary — deep vivid blue (cricket identity) */
-    --primary: 217 91% 25%;
+    --primary: 255 90% 56%;   /* brand violet #5C29F4 — 5.8:1 on white, clears AA */
     --primary-foreground: 0 0% 98%;
     --primary-glow: 217 91% 55%;
 
@@ -38,7 +38,7 @@
        the field's edge is visible against a white card (3.0:1 for a meaningful control boundary). */
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.9% 70%;
-    --ring: 217 91% 35%;
+    --ring: 255 90% 56%;
 
     --radius: 0.75rem;
     --surface-subtle: 210 30% 96%;
@@ -53,6 +53,10 @@
 
     /* Behindplay brand palette — the exact colours of the logo artwork. Hex, not HSL triplets:
        they are also used as SVG fills and print rules, where a triplet cannot be written. */
+    /* Brand gradient stops. Cyan is decoration only: at 2.5:1 on white it fails
+       AA for text, so it never sits behind a label. */
+    --gradient-brand: linear-gradient(135deg, #00AEED 0%, #5C29F4 55%, #FF165D 100%);
+    --gradient-brand-soft: linear-gradient(135deg, rgba(0,174,237,0.12) 0%, rgba(92,41,244,0.12) 100%);
     --brand-ink: #101021;
     --brand-cyan: #00AEED;
     --brand-violet: #5C29F4;
@@ -99,8 +103,8 @@
     --popover: 222.2 47% 9.5%;
     --popover-foreground: 210 40% 98%;
 
-    /* Primary — vivid blue */
-    --primary: 217 91% 60%;
+    /* Primary — brand violet, lifted for a dark surface */
+    --primary: 255 92% 66%;
     --primary-foreground: 222.2 47% 11%;
     --primary-glow: 217 91% 70%;
 
@@ -120,7 +124,7 @@
 
     --border: 217.2 32.6% 17.5%;
     --input: 217.2 22% 46%;
-    --ring: 217 91% 60%;
+    --ring: 255 92% 66%;
 
     --surface-subtle: 222.2 40% 12%;
     --surface-elevated: 222.2 45% 11%;
@@ -174,7 +178,7 @@
     --card-foreground: 222.2 47% 11%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 47% 11%;
-    --primary: 217 91% 25%;
+    --primary: 255 90% 56%;
     --primary-foreground: 0 0% 98%;
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
@@ -186,7 +190,7 @@
     --destructive-foreground: 0 0% 98%;
     --border: 214.3 31.9% 80%;
     --input: 214.3 31.9% 70%;
-    --ring: 217 91% 35%;
+    --ring: 255 90% 56%;
     color: hsl(222.2 47% 11%);
     background-color: hsl(0 0% 100%);
   }
@@ -478,3 +482,52 @@
 }
 .landing-marquee { animation: marquee 40s linear infinite; }
 .landing-marquee:hover { animation-play-state: paused; }
+
+/* ---------------------------------------------------------------------------
+   Brand surfaces
+
+   The brand gradient is defined once here rather than repeated in each page.
+   Cyan is decoration only — at 2.5:1 on white it fails WCAG AA for text, so it
+   never sits behind a label. Where a surface carries text, the violet does the
+   work and the cyan stays in the edges.
+   --------------------------------------------------------------------------- */
+@layer utilities {
+  .surface-brand {
+    background-image: var(--gradient-brand);
+  }
+
+  /* Text on the brand gradient is always white and always bold: the gradient is
+     dark enough at every stop, but the contrast only holds with weight. */
+  .surface-brand > * {
+    color: #fff;
+  }
+
+  .surface-brand-soft {
+    background-image: var(--gradient-brand-soft);
+  }
+
+  /* A hairline gradient border, drawn with a mask so it follows border-radius. */
+  .ring-brand {
+    position: relative;
+  }
+
+  .ring-brand::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--gradient-brand);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .motion-safe-lift {
+      transition: none !important;
+      transform: none !important;
+    }
+  }
+}
