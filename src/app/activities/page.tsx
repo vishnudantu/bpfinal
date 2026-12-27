@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { formatDate } from "@/lib/utils"
+import { OptionSelect, type PickOption } from "@/components/pickers/person-picker"
 
 interface ParticipantSummary { id: string; capacity: string; attendance: string }
 interface ResourceSummary { id: string; kind: string; cost: string | number | null }
@@ -76,6 +77,7 @@ export default function ActivitiesPage() {
 
   const [creating, setCreating] = React.useState(false)
   const [form, setForm] = React.useState({ kind: "CAMP", name: "", startsOn: "", endsOn: "", venueId: "" })
+  const [venues, setVenues] = React.useState<PickOption[]>([])
   const [formError, setFormError] = React.useState<string | null>(null)
   const [saving, setSaving] = React.useState(false)
 
@@ -96,6 +98,23 @@ export default function ActivitiesPage() {
     } finally {
       setLoading(false)
     }
+  }, [])
+
+  // Venues are loaded once so the field offers names rather than an identifier.
+  React.useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const response = await fetch("/api/venues", { cache: "no-store" })
+        const body = await response.json()
+        if (cancelled || !response.ok || !body.success) return
+        setVenues((body.venues as Array<{ id: string; name: string }>)
+          .map((venue) => ({ id: venue.id, label: venue.name })))
+      } catch {
+        // An empty list leaves the field on "No venue", which is a valid choice.
+      }
+    })()
+    return () => { cancelled = true }
   }, [])
 
   React.useEffect(() => { void load() }, [load])
@@ -248,8 +267,14 @@ export default function ActivitiesPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="venueId">Venue ID</Label>
-              <Input id="venueId" value={form.venueId} onChange={(event) => setForm({ ...form, venueId: event.target.value })} placeholder="Optional" />
+              <Label htmlFor="venueId">Venue</Label>
+              <OptionSelect
+                value={form.venueId}
+                onChange={(id) => setForm({ ...form, venueId: id })}
+                options={venues}
+                placeholder="No venue (optional)"
+                emptyLabel="No venues recorded yet."
+              />
             </div>
             {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
             <div className="flex justify-end gap-2">

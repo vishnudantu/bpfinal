@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { formatDate } from "@/lib/utils"
+import { OptionSelect, PersonPicker, type PickOption } from "@/components/pickers/person-picker"
 
 interface PersonRef { id: string; fullName: string }
 interface UnitRef { id: string; name: string; kind: string }
@@ -58,6 +59,7 @@ export default function PeoplePage() {
 
   const [open, setOpen] = React.useState(false)
   const [form, setForm] = React.useState({ personId: "", orgUnitId: "", position: "", startsOn: "" })
+  const [units, setUnits] = React.useState<PickOption[]>([])
   const [formError, setFormError] = React.useState<string | null>(null)
   const [saving, setSaving] = React.useState(false)
 
@@ -75,6 +77,24 @@ export default function PeoplePage() {
       setLoading(false)
     }
   }, [tab])
+
+  // Units are loaded once for the picker: a form must offer names, not ask for an identifier.
+  React.useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const response = await fetch("/api/org-units", { cache: "no-store" })
+        const body = await response.json()
+        if (cancelled || !response.ok || !body.success) return
+        setUnits((body.units as Array<{ id: string; name: string; kind: string }>)
+          .map((unit) => ({ id: unit.id, label: `${unit.name} (${unit.kind})` })))
+      } catch {
+        // A picker that fails to load its list leaves the field empty, which the form then
+        // refuses. That is a better failure than silently offering an identifier box.
+      }
+    })()
+    return () => { cancelled = true }
+  }, [])
 
   React.useEffect(() => { void load() }, [load])
 
@@ -199,12 +219,26 @@ export default function PeoplePage() {
           </DialogHeader>
           <form onSubmit={submit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="personId">Person ID</Label>
-              <Input id="personId" value={form.personId} onChange={(event) => setForm({ ...form, personId: event.target.value })} />
+              <Label htmlFor="personId">Person</Label>
+              <PersonPicker
+                value={form.personId}
+                onChange={(id) => setForm({ ...form, personId: id })}
+                placeholder="Search for a person by name"
+                invalid={Boolean(formError) && !form.personId}
+              />
+              <p className="text-xs text-muted-foreground">
+                Searching by name. If they are not listed, add them to the register first.
+              </p>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="orgUnitId">Unit ID</Label>
-              <Input id="orgUnitId" value={form.orgUnitId} onChange={(event) => setForm({ ...form, orgUnitId: event.target.value })} />
+              <Label htmlFor="orgUnitId">Unit</Label>
+              <OptionSelect
+                value={form.orgUnitId}
+                onChange={(id) => setForm({ ...form, orgUnitId: id })}
+                options={units}
+                placeholder="Choose a unit"
+                emptyLabel="No units yet — add one under Structure first."
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="position">Position</Label>
