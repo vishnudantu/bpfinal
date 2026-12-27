@@ -10,7 +10,7 @@ import {
   BarChart3, ClipboardList, FolderOpen, Bell, UserCog, Database, ChevronLeft, ChevronRight,
   Building2, GitBranch, Scale, Plug, Layers3, IndianRupee, QrCode, ChevronDown, UserPlus,
   UserRound, CalendarRange, ScrollText, Trophy, Briefcase, ShieldCheck, ContactRound, Link2, ArrowLeftRight, MapPin, Route, History,
-  GraduationCap,
+  GraduationCap, Gavel,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useSession } from "@/hooks/use-session"
@@ -89,6 +89,7 @@ const navigation: NavGroup[] = [
     items: [
       { title: "People register", href: "/people", icon: Users },
       { title: "Officials & coaches", href: "/officials", icon: UserCog, permission: "person:read" },
+      { title: "Meetings & decisions", href: "/meetings", icon: Gavel, permission: "org:read" },
       { title: "Monitoring", href: "/monitoring", icon: MapPin, permission: "org:read", tabGroup: "organisation" },
       { title: "Structure", href: "/organisation", icon: Building2, permission: "org:read", tabGroup: "organisation" },
       { title: "Positions", href: "/organisation/positions", icon: UserCog, permission: "org:read", tabGroup: "organisation" },
