@@ -124,7 +124,20 @@ export default function SeasonsPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="code">Code</Label>
-                <Input id="code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="U19-26" className="font-mono uppercase" />
+                <Input
+                  id="code"
+                  // Uppercased as it is typed, so the rule cannot be got wrong. The input already
+                  // displayed uppercase via CSS, which made the mismatch invisible: what you saw
+                  // was not what was sent.
+                  value={form.code.toUpperCase()}
+                  onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
+                  placeholder="U19-26"
+                  maxLength={20}
+                  className="font-mono"
+                />
+                <p className="text-xs text-muted-foreground">
+                  A short code for the season, e.g. U19-26. Letters, digits, hyphens and underscores.
+                </p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="category">Category</Label>

@@ -119,7 +119,17 @@ export default function TeamsPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="code">Code</Label>
-                <Input id="code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="VISHAKA-CC" className="font-mono uppercase" />
+                <Input
+                  id="code"
+                  // Uppercased on entry, not merely styled: the input previously
+                  // displayed uppercase via CSS while sending lowercase, so what the
+                  // user saw was not what the validator received.
+                  value={form.code.toUpperCase()}
+                  onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
+                  placeholder="VISHAKA-CC"
+                  maxLength={20}
+                  className="font-mono"
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="kind">Kind</Label>
