@@ -161,7 +161,7 @@ export default function RegistrationActionsPage() {
                 </select>
               </div>
               <div className="space-y-2">
-                <Label>Disposition</Label>
+                <Label>Decision</Label>
                 <select value={form.disposition} onChange={(e) => setForm({ ...form, disposition: e.target.value as typeof form.disposition })} className={selectClass}>
                   <option value="PENDING">Pending</option>
                   <option value="GRANTED">Granted</option>

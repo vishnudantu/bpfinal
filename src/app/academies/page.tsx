@@ -328,7 +328,7 @@ export default function AcademiesPage() {
               <EmptyState icon={<GraduationCap className="h-8 w-8" />} title="No cohorts yet" description={canWrite ? "Create a cohort to begin." : "No academy cohorts have been created."} />
             ) : (
               <Table>
-                <TableHeader><TableRow><TableHead>Cohort</TableHead><TableHead>Season</TableHead><TableHead>Academy</TableHead><TableHead>Head coach</TableHead><TableHead className="text-right">Members</TableHead><TableHead className="text-right">Sessions</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Training group</TableHead><TableHead>Season</TableHead><TableHead>Academy</TableHead><TableHead>Head coach</TableHead><TableHead className="text-right">Members</TableHead><TableHead className="text-right">Sessions</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {cohorts.map((c) => (
                     <TableRow key={c.id}>
@@ -355,7 +355,7 @@ export default function AcademiesPage() {
             <EmptyState icon={<CalendarDays className="h-8 w-8" />} title="No sessions scheduled" description="Schedule a net session to begin tracking attendance." />
           ) : (
             <Table>
-              <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Session</TableHead><TableHead>Cohort</TableHead><TableHead>Coach</TableHead><TableHead>Venue</TableHead><TableHead className="text-right">Attendance</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Session</TableHead><TableHead>Training group</TableHead><TableHead>Coach</TableHead><TableHead>Venue</TableHead><TableHead className="text-right">Attendance</TableHead></TableRow></TableHeader>
               <TableBody>
                 {sessions.map((s) => (
                   <TableRow key={s.id}>
@@ -444,7 +444,7 @@ export default function AcademiesPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>Add member</DialogTitle><DialogDescription>Add a player to a cohort.</DialogDescription></DialogHeader>
           <form onSubmit={submitMember} className="space-y-4">
-            <div className="space-y-2"><Label>Cohort</Label><select value={memberForm.cohortId} onChange={(e) => setMemberForm({ ...memberForm, cohortId: e.target.value })} className={selectClass}><option value="">Select…</option>{cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+            <div className="space-y-2"><Label>Training group</Label><select value={memberForm.cohortId} onChange={(e) => setMemberForm({ ...memberForm, cohortId: e.target.value })} className={selectClass}><option value="">Select…</option>{cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
             <div className="space-y-2"><Label>Player</Label><select value={memberForm.personId} onChange={(e) => setMemberForm({ ...memberForm, personId: e.target.value })} className={selectClass}><option value="">Select…</option>{people.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}</select></div>
             {memberError && <p className="text-sm text-destructive">{memberError}</p>}
             <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setMemberOpen(false)}>Cancel</Button><Button type="submit" disabled={memberSaving}>{memberSaving ? "Adding…" : "Add"}</Button></div>
@@ -457,7 +457,7 @@ export default function AcademiesPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>Schedule net session</DialogTitle><DialogDescription>Schedule a training session with a named coach.</DialogDescription></DialogHeader>
           <form onSubmit={submitSession} className="space-y-4">
-            <div className="space-y-2"><Label>Cohort</Label><select value={sessionForm.cohortId} onChange={(e) => setSessionForm({ ...sessionForm, cohortId: e.target.value })} className={selectClass}><option value="">Select…</option>{cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+            <div className="space-y-2"><Label>Training group</Label><select value={sessionForm.cohortId} onChange={(e) => setSessionForm({ ...sessionForm, cohortId: e.target.value })} className={selectClass}><option value="">Select…</option>{cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
             <div className="space-y-2"><Label>Coach</Label><select value={sessionForm.coachId} onChange={(e) => setSessionForm({ ...sessionForm, coachId: e.target.value })} className={selectClass}><option value="">Select…</option>{coachOfficials.map((o) => <option key={o.id} value={o.id}>{o.person.fullName}</option>)}</select></div>
             <div className="space-y-2"><Label>Title (optional)</Label><Input value={sessionForm.title} onChange={(e) => setSessionForm({ ...sessionForm, title: e.target.value })} placeholder="Batting practice" /></div>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -473,9 +473,9 @@ export default function AcademiesPage() {
       {/* Record baseline dialog */}
       <Dialog open={baselineOpen} onOpenChange={(open) => { setBaselineOpen(open); if (!open) setSkillRows([emptySkillRow()]) }}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Record skills baseline</DialogTitle><DialogDescription>Record a player&apos;s skills baseline for a cohort.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Record a first assessment</DialogTitle><DialogDescription>Record a player&apos;s skills baseline for a cohort.</DialogDescription></DialogHeader>
           <form onSubmit={submitBaseline} className="space-y-4">
-            <div className="space-y-2"><Label>Cohort</Label><select value={baselineForm.cohortId} onChange={(e) => setBaselineForm({ ...baselineForm, cohortId: e.target.value })} className={selectClass}><option value="">Select…</option>{cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+            <div className="space-y-2"><Label>Training group</Label><select value={baselineForm.cohortId} onChange={(e) => setBaselineForm({ ...baselineForm, cohortId: e.target.value })} className={selectClass}><option value="">Select…</option>{cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
             <div className="space-y-2"><Label>Player</Label><select value={baselineForm.personId} onChange={(e) => setBaselineForm({ ...baselineForm, personId: e.target.value })} className={selectClass}><option value="">Select…</option>{people.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}</select></div>
 
             <div className="space-y-3">
@@ -556,7 +556,7 @@ export default function AcademiesPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>Create development plan</DialogTitle><DialogDescription>Create a development plan for a cohort member.</DialogDescription></DialogHeader>
           <form onSubmit={submitPlan} className="space-y-4">
-            <div className="space-y-2"><Label>Cohort</Label><select value={planForm.cohortId} onChange={(e) => setPlanForm({ ...planForm, cohortId: e.target.value })} className={selectClass}><option value="">Select…</option>{cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+            <div className="space-y-2"><Label>Training group</Label><select value={planForm.cohortId} onChange={(e) => setPlanForm({ ...planForm, cohortId: e.target.value })} className={selectClass}><option value="">Select…</option>{cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
             <div className="space-y-2"><Label>Player</Label><select value={planForm.personId} onChange={(e) => setPlanForm({ ...planForm, personId: e.target.value })} className={selectClass}><option value="">Select…</option>{people.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}</select></div>
             <div className="space-y-2"><Label>Goals (optional)</Label><Input value={planForm.goals} onChange={(e) => setPlanForm({ ...planForm, goals: e.target.value })} placeholder="Batting technique, fitness" /></div>
             <div className="space-y-2"><Label>Review date (optional)</Label><Input type="date" value={planForm.reviewDate} onChange={(e) => setPlanForm({ ...planForm, reviewDate: e.target.value })} /></div>
@@ -572,7 +572,7 @@ export default function AcademiesPage() {
           <DialogHeader><DialogTitle>Record development review</DialogTitle><DialogDescription>Record a dated review of a development plan.</DialogDescription></DialogHeader>
           <form onSubmit={submitReview} className="space-y-4">
             <div className="space-y-2"><Label>Plan</Label><select value={reviewForm.planId} onChange={(e) => setReviewForm({ ...reviewForm, planId: e.target.value })} className={selectClass}><option value="">Select…</option>{plans.map((p) => <option key={p.id} value={p.id}>{p.person.fullName}</option>)}</select></div>
-            <div className="space-y-2"><Label>Disposition</Label><select value={reviewForm.disposition} onChange={(e) => setReviewForm({ ...reviewForm, disposition: e.target.value })} className={selectClass}><option value="ON_TRACK">On track</option><option value="PROGRESSED">Progressed</option><option value="RELEASED">Released</option><option value="NO_CHANGE">No change</option></select></div>
+            <div className="space-y-2"><Label>Decision</Label><select value={reviewForm.disposition} onChange={(e) => setReviewForm({ ...reviewForm, disposition: e.target.value })} className={selectClass}><option value="ON_TRACK">On track</option><option value="PROGRESSED">Progressed</option><option value="RELEASED">Released</option><option value="NO_CHANGE">No change</option></select></div>
             <div className="space-y-2"><Label>Reason (optional)</Label><Input value={reviewForm.reason} onChange={(e) => setReviewForm({ ...reviewForm, reason: e.target.value })} placeholder="Strong net form" /></div>
             {reviewError && <p className="text-sm text-destructive">{reviewError}</p>}
             <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setReviewOpen(false)}>Cancel</Button><Button type="submit" disabled={reviewSaving}>{reviewSaving ? "Recording…" : "Record"}</Button></div>
