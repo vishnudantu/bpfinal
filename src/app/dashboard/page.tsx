@@ -28,6 +28,19 @@ interface DashboardData {
   inventory: SectionResult<Awaited<ReturnType<typeof getInventory>>>
 }
 
+/**
+ * Distinct requesters among the requests already loaded.
+ *
+ * A count of distinct people cannot be derived from a count of requests: one person submitting
+ * five requests inflates the second number and not the first. Returning null when the data has
+ * not arrived keeps the card honest rather than showing zero for "unknown".
+ */
+function distinctRequesters(data: { requests: ReadonlyArray<{ requester?: { id: string } | null }> } | null): string {
+  if (!data) return "—"
+  // Keyed on the requester id, so a person submitting five requests counts once.
+  return String(new Set(data.requests.map((request) => request.requester?.id ?? "unknown")).size)
+}
+
 async function loadSection<T>(request: Promise<T>): Promise<SectionResult<T>> {
   try {
     return { data: await request, error: null }
@@ -111,8 +124,24 @@ export default function DashboardPage() {
                     />
                   )
                   : <MetricCard label="Available tickets" value="—" icon={Ticket} tone="green" description={data.inventory.error ?? "Inventory data unavailable"} />}
-                {/* Active requesters — derived from requests total */}
-                <MetricCard label="Active requesters" value={data.requests.data?.total ?? 0} icon={Users} tone="amber" description="Total recorded requests in the system" />
+                {/* Distinct people, not requests. This card previously showed the same number as
+                    "Ticket requests" above it under a different label, so one of the two was
+                    always wrong — and a number that repeats itself under two names is worse than
+                    a missing one, because it looks like corroboration.
+
+                    Counted from the loaded page, so the description says so: past the page limit
+                    this is "in the last 100", not "all time". */}
+                <MetricCard
+                  label="People requesting tickets"
+                  value={distinctRequesters(data.requests.data)}
+                  icon={Users}
+                  tone="amber"
+                  description={
+                    data.requests.error
+                      ? "Request data unavailable"
+                      : `Distinct people among the ${data.requests.data?.requests.length ?? 0} most recent requests`
+                  }
+                />
               </section>
 
               <section className="grid gap-6 lg:grid-cols-3">
