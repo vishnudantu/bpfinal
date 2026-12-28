@@ -102,7 +102,28 @@ set_password() {
 turn_off() {
   cp -a "$CONFIG" "$BACKUP"
   log "Backup: $BACKUP"
-  sed -i '/basic_auth[[:space:]]*\{/,/^\t\}/d' "$CONFIG"
+  # awk with brace counting rather than a sed range. A sed range needs the block opener and
+  # closer as two regexes, and sed reads \{ as the start of an interval expression, so any
+  # pattern ending in a literal brace is rejected outright. Brace counting is format-
+  # independent and copes with the block being indented by tabs.
+  awk '
+    BEGIN { depth = 0 }
+    {
+      if (depth == 0 && $0 ~ /basic_auth[ \t]*\{/) {
+        depth = gsub(/\{/, "{")
+        next
+      }
+      if (depth > 0) {
+        depth += gsub(/\{/, "{") - gsub(/\}/, "}")
+        if (depth <= 0) depth = 0
+        next
+      }
+      print
+    }
+  ' "$CONFIG" > "$CONFIG.tmp"
+  mv "$CONFIG.tmp" "$CONFIG"
+  chown root:caddy "$CONFIG" 2>/dev/null || true
+  chmod 640 "$CONFIG" 2>/dev/null || true
   caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 \
     || { cp -a "$BACKUP" "$CONFIG"; die "invalid after removal; restored"; }
   systemctl reload caddy && log "Basic auth removed. Staging tenant hosts are now open to the internet."
