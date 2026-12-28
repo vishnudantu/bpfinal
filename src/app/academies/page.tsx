@@ -15,6 +15,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
+/**
+ * One assessed skill. Previous and Current are 0-10; the observation is what makes the score
+ * defensible months later, when the coach who recorded it has moved on.
+ */
+interface SkillRow { skill: string; previous: string; current: string; observation: string }
+const emptySkillRow = (): SkillRow => ({ skill: "", previous: "", current: "", observation: "" })
+
 interface PersonRef { id: string; fullName: string }
 interface SeasonRef { id: string; name: string; seasonYear: number }
 interface UnitRef { id: string; name: string; kind: string }
@@ -88,6 +95,10 @@ export default function AcademiesPage() {
 
   const [baselineOpen, setBaselineOpen] = React.useState(false)
   const [baselineForm, setBaselineForm] = React.useState({ cohortId: "", personId: "" })
+  // The assessment rows. The service already accepts a `baseline` payload — the form simply never
+  // offered anywhere to put one, so the column went unwritten and the screen recorded that a coach
+  // had looked at a player without recording what they saw.
+  const [skillRows, setSkillRows] = React.useState<SkillRow[]>([emptySkillRow()])
   const [baselineError, setBaselineError] = React.useState("")
   const [baselineSaving, setBaselineSaving] = React.useState(false)
 
@@ -202,10 +213,25 @@ export default function AcademiesPage() {
     setBaselineError("")
     if (!baselineForm.cohortId) { setBaselineError("Choose a cohort"); return }
     if (!baselineForm.personId) { setBaselineError("Choose a player"); return }
+
+    // Only rows with a skill and a current score are kept; a half-filled row is noise rather than
+    // an assessment.
+    const assessed = skillRows
+      .filter((row) => row.skill.trim() && row.current.trim() !== "")
+      .map((row) => ({
+        skill: row.skill.trim(),
+        previous: row.previous.trim() === "" ? null : Number(row.previous),
+        current: Number(row.current),
+        ...(row.observation.trim() ? { observation: row.observation.trim() } : {}),
+      }))
+    if (assessed.length === 0) {
+      setBaselineError("Record at least one skill with a current score");
+      return
+    }
     setBaselineSaving(true)
     try {
       const res = await fetch("/api/academies/baselines", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(baselineForm),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...baselineForm, baseline: { skills: assessed } }),
       })
       const payload = await res.json().catch(() => null)
       if (!res.ok) throw new Error(payload?.error ?? "Unable to record baseline")
@@ -445,12 +471,80 @@ export default function AcademiesPage() {
       </Dialog>
 
       {/* Record baseline dialog */}
-      <Dialog open={baselineOpen} onOpenChange={setBaselineOpen}>
+      <Dialog open={baselineOpen} onOpenChange={(open) => { setBaselineOpen(open); if (!open) setSkillRows([emptySkillRow()]) }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Record skills baseline</DialogTitle><DialogDescription>Record a player&apos;s skills baseline for a cohort.</DialogDescription></DialogHeader>
           <form onSubmit={submitBaseline} className="space-y-4">
             <div className="space-y-2"><Label>Cohort</Label><select value={baselineForm.cohortId} onChange={(e) => setBaselineForm({ ...baselineForm, cohortId: e.target.value })} className={selectClass}><option value="">Select…</option>{cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
             <div className="space-y-2"><Label>Player</Label><select value={baselineForm.personId} onChange={(e) => setBaselineForm({ ...baselineForm, personId: e.target.value })} className={selectClass}><option value="">Select…</option>{people.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}</select></div>
+
+            <div className="space-y-3">
+              <div>
+                <Label>Skills assessed</Label>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Score each out of 10. Add the skills your academy assesses — nothing is fixed.
+                </p>
+              </div>
+
+              {skillRows.map((row, index) => (
+                <div key={index} className="rounded-md border p-3">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="col-span-2 space-y-1">
+                      <Label htmlFor={`skill-${index}`} className="text-xs">Skill</Label>
+                      <Input
+                        id={`skill-${index}`}
+                        value={row.skill}
+                        onChange={(e) => setSkillRows(skillRows.map((r, i) => i === index ? { ...r, skill: e.target.value } : r))}
+                        placeholder="Playing fast bowling"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor={`prev-${index}`} className="text-xs">Previous</Label>
+                      <Input
+                        id={`prev-${index}`}
+                        type="number" min={0} max={10} step={0.5}
+                        value={row.previous}
+                        onChange={(e) => setSkillRows(skillRows.map((r, i) => i === index ? { ...r, previous: e.target.value } : r))}
+                        placeholder="6"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor={`cur-${index}`} className="text-xs">Current</Label>
+                      <Input
+                        id={`cur-${index}`}
+                        type="number" min={0} max={10} step={0.5}
+                        value={row.current}
+                        onChange={(e) => setSkillRows(skillRows.map((r, i) => i === index ? { ...r, current: e.target.value } : r))}
+                        placeholder="8"
+                      />
+                    </div>
+                    <div className="col-span-2 space-y-1">
+                      <Label htmlFor={`obs-${index}`} className="text-xs">Coach&apos;s observation</Label>
+                      <Input
+                        id={`obs-${index}`}
+                        value={row.observation}
+                        onChange={(e) => setSkillRows(skillRows.map((r, i) => i === index ? { ...r, observation: e.target.value } : r))}
+                        placeholder="Improved back-foot movement"
+                      />
+                    </div>
+                  </div>
+                  {skillRows.length > 1 ? (
+                    <Button
+                      type="button" variant="ghost" size="sm"
+                      className="mt-2"
+                      onClick={() => setSkillRows(skillRows.filter((_, i) => i !== index))}
+                    >
+                      Remove this skill
+                    </Button>
+                  ) : null}
+                </div>
+              ))}
+
+              <Button type="button" variant="outline" size="sm" onClick={() => setSkillRows([...skillRows, emptySkillRow()])}>
+                Add another skill
+              </Button>
+            </div>
+
             {baselineError && <p className="text-sm text-destructive">{baselineError}</p>}
             <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setBaselineOpen(false)}>Cancel</Button><Button type="submit" disabled={baselineSaving}>{baselineSaving ? "Recording…" : "Record"}</Button></div>
           </form>
