@@ -49,14 +49,47 @@ export default function AppointmentsPage() {
     if (!canRead) return
     let active = true
     setLoading(true)
-    Promise.all([
-      fetch("/api/appointments", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("appointments"))),
-      fetch("/api/positions", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("positions"))),
-      fetch("/api/admin/users", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("users"))),
+
+    void (async () => {
+    // Each source is fetched independently. A single refusal must not blank the page: the
+    // appointments themselves are readable with org:read, but choosing who to appoint them to
+    // needs users:read, which an association administrator may not hold. Failing all three
+    // together turned a missing picker into a dead screen and told the user nothing.
+    const load = async <T,>(url: string): Promise<{ ok: true; data: T } | { ok: false; status: number }> => {
+      try {
+        const response = await fetch(url, { cache: "no-store" })
+        if (!response.ok) return { ok: false, status: response.status }
+        return { ok: true, data: await response.json() }
+      } catch {
+        return { ok: false, status: 0 }
+      }
+    }
+
+    const [appointments, positions, users] = await Promise.all([
+      load<{ appointments: Appointment[] }>("/api/appointments"),
+      load<{ positions: Position[] }>("/api/positions"),
+      load<{ users: User[] }>("/api/admin/users"),
     ])
-      .then(([a, p, u]) => { if (active) { setAppointments(a.appointments ?? []); setPositions(p.positions ?? []); setUsers(u.users ?? []); setError("") } })
-      .catch((e) => { if (active) setError(e.message) })
-      .finally(() => { if (active) setLoading(false) })
+
+    if (!active) return
+
+    const problems: string[] = []
+    if (appointments.ok) setAppointments(appointments.data.appointments ?? [])
+    else problems.push(appointments.status === 403 ? "appointments are not available to your role" : "appointments could not be loaded")
+
+    if (positions.ok) setPositions(positions.data.positions ?? [])
+    else problems.push("positions could not be loaded")
+
+    // A refused user list is expected for roles without users:read. It limits the picker, not
+    // the register, so it is reported as a limitation rather than as an error that hides the page.
+    if (users.ok) setUsers(users.data.users ?? [])
+    else if (users.status === 403) problems.push("you cannot see user accounts, so appointments cannot name a person yet — ask your association administrator for access")
+    else problems.push("user accounts could not be loaded")
+
+    setError(problems.length > 0 ? problems.join(". ") + "." : "")
+    setLoading(false)
+    })()
+
     return () => { active = false }
   }, [canRead, reloadKey])
 

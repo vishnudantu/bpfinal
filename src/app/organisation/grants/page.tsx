@@ -51,23 +51,46 @@ export default function GrantsPage() {
     if (!canRead) return
     let active = true
     setLoading(true)
-    Promise.all([
-      fetch("/api/grants", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("grants"))),
-      fetch("/api/admin/users", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("users"))),
-      fetch("/api/org-units", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("units"))),
+
+    void (async () => {
+    // Each source is fetched independently, so one refusal limits the form instead of blanking
+    // the page. An association administrator may hold org:read without users:read; taking all
+    // three down together turned that into a dead screen and said nothing about why.
+    const load = async <T,>(url: string): Promise<{ ok: true; data: T } | { ok: false; status: number }> => {
+      try {
+        const response = await fetch(url, { cache: "no-store" })
+        if (!response.ok) return { ok: false, status: response.status }
+        return { ok: true, data: await response.json() }
+      } catch {
+        return { ok: false, status: 0 }
+      }
+    }
+
+    const [grants, users, units] = await Promise.all([
+      load<{ grants: Grant[] }>("/api/grants"),
+      // Fetched once. It was requested twice — once for the people and again for the assignable
+      // roles — and the second response carries both.
+      load<{ users: User[]; roles: Role[] }>("/api/admin/users"),
+      load<{ units: OrgUnit[] }>("/api/org-units"),
     ])
-      .then(async ([g, u, un]) => {
-        if (!active) return
-        setGrants(g.grants ?? [])
-        setUsers(u.users ?? [])
-        setUnits(un.units ?? [])
-        // Roles come from the user-administration response (assignable roles, platform role excluded).
-        const ur = await fetch("/api/admin/users", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("roles")))
-        setRoles(ur.roles ?? [])
-        setError("")
-      })
-      .catch((e) => { if (active) setError(e.message) })
-      .finally(() => { if (active) setLoading(false) })
+
+    if (!active) return
+
+    const problems: string[] = []
+    if (grants.ok) setGrants(grants.data.grants ?? [])
+    else problems.push(grants.status === 403 ? "access grants are not available to your role" : "access grants could not be loaded")
+
+    if (users.ok) { setUsers(users.data.users ?? []); setRoles(users.data.roles ?? []) }
+    else if (users.status === 403) problems.push("you cannot see user accounts, so access cannot be assigned to a person yet — ask your association administrator for access")
+    else problems.push("user accounts could not be loaded")
+
+    if (units.ok) setUnits(units.data.units ?? [])
+    else problems.push("organisational units could not be loaded")
+
+    setError(problems.length > 0 ? problems.join(". ") + "." : "")
+    setLoading(false)
+    })()
+
     return () => { active = false }
   }, [canRead, reloadKey])
 
