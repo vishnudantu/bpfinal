@@ -14,7 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
+import { ScorecardRows, emptyBattingRow, emptyBowlingRow, oversToLegalBalls, type BattingRow, type BowlingRow } from "@/components/scorecards/scorecard-rows"
 import { formatDate } from "@/lib/utils"
 
 interface FixtureRef { id: string; round: string | null; edition: { label: string; competition: { name: string } } }
@@ -49,25 +49,9 @@ const formSchema = z.object({
   playedOn: z.string().trim().min(1),
   source: z.enum(["SCORER", "CSV", "CONNECTOR"]),
   externalId: z.string().trim().max(120).optional(),
-  batting: z.string().trim().optional(),
-  bowling: z.string().trim().optional(),
+
+
 })
-
-function parseBatting(text: string) {
-  if (!text.trim()) return []
-  return text.trim().split("\n").map((line) => {
-    const [personId, runs, balls, status] = line.split(",").map((s) => s.trim())
-    return { personId, runs: Number(runs), ballsFaced: Number(balls), battingStatus: status || "OUT" }
-  })
-}
-
-function parseBowling(text: string) {
-  if (!text.trim()) return []
-  return text.trim().split("\n").map((line) => {
-    const [personId, legalBalls, runs, wickets] = line.split(",").map((s) => s.trim())
-    return { personId, legalBalls: Number(legalBalls), runsConceded: Number(runs), wickets: Number(wickets) }
-  })
-}
 
 export default function ScorecardsPage() {
   const { session } = useSession()
@@ -77,7 +61,12 @@ export default function ScorecardsPage() {
   const [error, setError] = React.useState("")
   const [reloadKey, setReloadKey] = React.useState(0)
   const [open, setOpen] = React.useState(false)
-  const [form, setForm] = React.useState({ format: "ONE_DAY" as const, opposition: "", venue: "", playedOn: "", source: "SCORER" as const, externalId: "", batting: "", bowling: "" })
+  // Structured scorecard rows. The submission converts them to the API's shape; the scorer never
+  // sees an identifier, a legal-ball count or an enum.
+  const [battingRows, setBattingRows] = React.useState<BattingRow[]>([emptyBattingRow()])
+  const [bowlingRows, setBowlingRows] = React.useState<BowlingRow[]>([emptyBowlingRow()])
+
+  const [form, setForm] = React.useState({ format: "ONE_DAY" as const, opposition: "", venue: "", playedOn: "", source: "SCORER" as const, externalId: "" })
   const [formError, setFormError] = React.useState("")
   const [saving, setSaving] = React.useState(false)
 
@@ -103,6 +92,37 @@ export default function ScorecardsPage() {
     setFormError("")
     const parsed = formSchema.safeParse(form)
     if (!parsed.success) { setFormError(parsed.error.issues[0]?.message ?? "Invalid input"); return }
+    // Convert before submitting, and refuse a row that cannot be converted. Sending a scorecard
+    // with a silently dropped bowler is worse than refusing the save.
+    const battingPayload = battingRows
+      .filter((row) => row.personId && row.runs.trim() !== "")
+      .map((row) => ({
+        personId: row.personId,
+        runs: Number(row.runs),
+        ballsFaced: Number(row.ballsFaced || 0),
+        fours: Number(row.fours || 0),
+        sixes: Number(row.sixes || 0),
+        battingStatus: row.status,
+      }))
+
+    const bowlingPayload = []
+    for (const row of bowlingRows) {
+      if (!row.personId || row.overs.trim() === "") continue
+      const legalBalls = oversToLegalBalls(row.overs)
+      if (legalBalls === null) {
+        setFormError(`Overs for one bowler must be written as overs and balls, for example 10.3. The second number cannot be more than 5.`)
+        setSaving(false)
+        return
+      }
+      bowlingPayload.push({
+        personId: row.personId,
+        legalBalls,
+        runsConceded: Number(row.runs || 0),
+        wickets: Number(row.wickets || 0),
+        maidens: Number(row.maidens || 0),
+      })
+    }
+
     setSaving(true)
     try {
       const body = {
@@ -112,14 +132,16 @@ export default function ScorecardsPage() {
         playedOn: parsed.data.playedOn,
         source: parsed.data.source,
         externalId: parsed.data.externalId || undefined,
-        batting: parseBatting(parsed.data.batting ?? ""),
-        bowling: parseBowling(parsed.data.bowling ?? ""),
+        batting: battingPayload,
+        bowling: bowlingPayload,
       }
       const res = await fetch("/api/scorecards", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       const payload = await res.json().catch(() => null)
       if (!res.ok) throw new Error(payload?.error ?? "Unable to create scorecard")
       setOpen(false)
-      setForm({ format: "ONE_DAY", opposition: "", venue: "", playedOn: "", source: "SCORER", externalId: "", batting: "", bowling: "" })
+      setForm({ format: "ONE_DAY", opposition: "", venue: "", playedOn: "", source: "SCORER", externalId: "" })
+      setBattingRows([emptyBattingRow()])
+      setBowlingRows([emptyBowlingRow()])
       setReloadKey((k) => k + 1)
     } catch (err) { setFormError(err instanceof Error ? err.message : "Unable to create scorecard") } finally { setSaving(false) }
   }
@@ -220,14 +242,13 @@ export default function ScorecardsPage() {
                 <Input id="externalId" value={form.externalId} onChange={(e) => setForm({ ...form, externalId: e.target.value })} placeholder="cric-1234 (rejects duplicates)" />
               </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="batting">Batting lines (personId, runs, balls, OUT|NOT_OUT)</Label>
-              <Textarea id="batting" value={form.batting} onChange={(e) => setForm({ ...form, batting: e.target.value })} placeholder={`${people[0]?.id ?? "personId"},84,91,NOT_OUT`} rows={3} className="font-mono text-xs" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="bowling">Bowling lines (personId, legalBalls, runs, wickets)</Label>
-              <Textarea id="bowling" value={form.bowling} onChange={(e) => setForm({ ...form, bowling: e.target.value })} placeholder={`${people[0]?.id ?? "personId"},60,42,3`} rows={3} className="font-mono text-xs" />
-            </div>
+            <ScorecardRows
+              people={people}
+              batting={battingRows}
+              onBattingChange={setBattingRows}
+              bowling={bowlingRows}
+              onBowlingChange={setBowlingRows}
+            />
             {people.length > 0 && (
               <details className="rounded-md border p-2 text-xs text-muted-foreground">
                 <summary className="cursor-pointer font-medium">Available player ids</summary>
