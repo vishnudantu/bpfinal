@@ -142,6 +142,26 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 
+/**
+ * Every href that contains the current path. Used to find the single most specific one.
+ *
+ * A prefix test alone highlights parents and children together: /selection/review matches both
+ * "Selection" (/selection) and "Squad review" (/selection/review), so two entries lit up at once
+ * and the user could not tell where they were. Only the deepest match is treated as the current
+ * page; the parent stays highlighted only in the weaker sense of "a group I am inside".
+ */
+function matchesAll(pathname: string, hrefs: readonly string[]) {
+  return hrefs.filter((href) => isActive(pathname, href))
+}
+
+/** Whether this href is the most specific thing matching the current path. */
+function isCurrentPage(pathname: string, href: string, allHrefs: readonly string[]) {
+  const matched = matchesAll(pathname, allHrefs)
+  if (matched.length === 0) return false
+  // Longest href wins; a tie means two entries share a path, which should not happen.
+  return href === matched.reduce((best, candidate) => (candidate.length > best.length ? candidate : best))
+}
+
 export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
   const pathname = usePathname()
   const { session } = useSession()
@@ -175,6 +195,13 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
       })
       .filter((group) => group.items.length > 0),
     [session?.permissions, session?.roles, isPlatformAdministrator, primaryRole]
+  )
+
+  // Every href in the navigation, so an item can tell whether it is the most specific match for
+  // the current path rather than merely a prefix of it.
+  const allHrefs = React.useMemo(
+    () => navigation.flatMap((group) => group.items.map((item) => item.href)),
+    [navigation],
   )
 
   // Groups containing the active route start expanded; others start collapsed.
@@ -254,7 +281,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
           // Collapse-to-icons mode: flat icon list, groups flattened away.
           <ul className="space-y-1">
             {groups.flatMap((group) => group.items).map((item) => {
-              const active = isActive(pathname, item.href)
+              const active = isCurrentPage(pathname, item.href, allHrefs)
               return <li key={item.href}>
                 <Link href={item.href} onClick={onClose} aria-current={active ? "page" : undefined} title={item.title} className={cn(
                   "flex items-center justify-center rounded-lg px-2 py-2 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -291,7 +318,7 @@ export function Sidebar({ mobileOpen, onClose }: SidebarProps) {
                   <div id={groupId} hidden={!open}>
                     <ul className="space-y-0.5 pt-0.5">
                       {group.items.map((item) => {
-                        const active = isActive(pathname, item.href)
+                        const active = isCurrentPage(pathname, item.href, allHrefs)
                         return <li key={item.href}>
                           <Link href={item.href} onClick={onClose} aria-current={active ? "page" : undefined} className={cn(
                             "flex items-center gap-3 rounded-lg px-3 py-1.5 pl-5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
