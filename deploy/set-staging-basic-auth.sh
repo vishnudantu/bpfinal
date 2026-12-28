@@ -102,14 +102,14 @@ set_password() {
 turn_off() {
   cp -a "$CONFIG" "$BACKUP"
   log "Backup: $BACKUP"
-  # awk with brace counting rather than a sed range. A sed range needs the block opener and
-  # closer as two regexes, and sed reads \{ as the start of an interval expression, so any
-  # pattern ending in a literal brace is rejected outright. Brace counting is format-
-  # independent and copes with the block being indented by tabs.
-  awk '
+
+  # Brace counting rather than a sed range: sed reads \{ as the start of an interval
+  # expression, so any range pattern ending in a literal brace is rejected outright.
+awk '
     BEGIN { depth = 0 }
     {
-      if (depth == 0 && $0 ~ /basic_auth[ \t]*\{/) {
+      if (depth == 0 && $0 ~ /@[A-Za-z0-9_]+[ \t]+host[ \t]/) next
+      if (depth == 0 && $0 ~ /basic_auth[ \t]*(@[A-Za-z0-9_]+)?[ \t]*\{/) {
         depth = gsub(/\{/, "{")
         next
       }
@@ -124,9 +124,33 @@ turn_off() {
   mv "$CONFIG.tmp" "$CONFIG"
   chown root:caddy "$CONFIG" 2>/dev/null || true
   chmod 640 "$CONFIG" 2>/dev/null || true
-  caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 \
-    || { cp -a "$BACKUP" "$CONFIG"; die "invalid after removal; restored"; }
-  systemctl reload caddy && log "Basic auth removed. Staging tenant hosts are now open to the internet."
+
+  # Prove the edit did something before claiming it did. An earlier version removed
+  # nothing — the opener carried a matcher the pattern did not allow for — and still
+  # printed success, which is worse than failing loudly.
+  if grep -q "basic_auth" "$CONFIG"; then
+    die "basic_auth is still present after the edit; nothing was changed. Run 'show' and send me the file."
+  fi
+  if cmp -s "$BACKUP" "$CONFIG"; then
+    die "the edit produced an identical file; there was nothing to remove."
+  fi
+  log "basic_auth removed from the configuration."
+
+  TMPROOT="$(mktemp -d)"
+  mkdir -p "$TMPROOT/sites-enabled"
+  cp /etc/caddy/Caddyfile "$TMPROOT/Caddyfile"
+  cp "$CONFIG" "$TMPROOT/sites-enabled/behindplay-staging.caddy"
+  sed -i "s#import /etc/caddy/sites-enabled/#import $TMPROOT/sites-enabled/#" "$TMPROOT/Caddyfile"
+  if ! caddy validate --config "$TMPROOT/Caddyfile" --adapter caddyfile >/dev/null 2>&1; then
+    rm -rf "$TMPROOT"
+    cp -a "$BACKUP" "$CONFIG"
+    die "the new configuration is invalid; restored the backup."
+  fi
+  rm -rf "$TMPROOT"
+
+  systemctl reload caddy && log "Caddy reloaded."     || { cp -a "$BACKUP" "$CONFIG"; die "reload failed; restored the backup"; }
+  log ""
+  log "Done. https://alpha.staging.behindplay.com should now reach the login page."
 }
 
 case "$MODE" in
