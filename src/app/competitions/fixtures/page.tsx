@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { explainRefusal, loadSource, summariseFailures } from "@/lib/load-sources"
 import { Plus, CalendarDays } from "lucide-react"
 import { z } from "zod"
 import { useSession } from "@/hooks/use-session"
@@ -65,13 +66,25 @@ export default function FixturesPage() {
     if (!canRead) return
     let active = true
     setLoading(true)
-    Promise.all([
-      fetch("/api/fixtures", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("fixtures"))),
-      fetch("/api/editions", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("editions"))),
+
+    void (async () => {
+    const [src0, src1] = await Promise.all([
+      loadSource<Record<string, unknown>>("/api/fixtures"),
+      loadSource<Record<string, unknown>>("/api/editions"),
     ])
-      .then(([f, e]) => { if (active) { setFixtures(f.fixtures ?? []); setEditions(e.editions ?? []); setError("") } })
-      .catch((err) => { if (active) setError(err.message) })
-      .finally(() => { if (active) setLoading(false) })
+
+    if (!active) return
+
+    const problems: string[] = []
+    if (src0.ok) setFixtures((src0.data as Record<string, unknown>)["fixtures"] as Parameters<typeof setFixtures>[0])
+    else problems.push(explainRefusal("fixtures", src0.status))
+    if (src1.ok) setEditions((src1.data as Record<string, unknown>)["editions"] as Parameters<typeof setEditions>[0])
+    else problems.push(explainRefusal("editions", src1.status))
+
+    setError(summariseFailures(problems))
+    setLoading(false)
+    })()
+
     return () => { active = false }
   }, [canRead, reloadKey])
 

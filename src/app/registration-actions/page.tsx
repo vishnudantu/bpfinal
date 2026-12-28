@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { explainRefusal, loadSource, summariseFailures } from "@/lib/load-sources"
 import { Plus, History } from "lucide-react"
 import { z } from "zod"
 import { useSession } from "@/hooks/use-session"
@@ -65,13 +66,25 @@ export default function RegistrationActionsPage() {
     if (!canRead) return
     let active = true
     setLoading(true)
-    Promise.all([
-      fetch("/api/registration-actions", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("actions"))),
-      fetch("/api/registrations", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("registrations"))),
+
+    void (async () => {
+    const [src0, src1] = await Promise.all([
+      loadSource<Record<string, unknown>>("/api/registration-actions"),
+      loadSource<Record<string, unknown>>("/api/registrations"),
     ])
-      .then(([a, r]) => { if (active) { setActions(a.actions ?? []); setRegistrations(r.registrations ?? []); setError("") } })
-      .catch((err) => { if (active) setError(err.message) })
-      .finally(() => { if (active) setLoading(false) })
+
+    if (!active) return
+
+    const problems: string[] = []
+    if (src0.ok) setActions((src0.data as Record<string, unknown>)["actions"] as Parameters<typeof setActions>[0])
+    else problems.push(explainRefusal("actions", src0.status))
+    if (src1.ok) setRegistrations((src1.data as Record<string, unknown>)["registrations"] as Parameters<typeof setRegistrations>[0])
+    else problems.push(explainRefusal("registrations", src1.status))
+
+    setError(summariseFailures(problems))
+    setLoading(false)
+    })()
+
     return () => { active = false }
   }, [canRead, reloadKey])
 

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { explainRefusal, loadSource, summariseFailures } from "@/lib/load-sources"
 import { Plus, CalendarRange } from "lucide-react"
 import { z } from "zod"
 import { useSession } from "@/hooks/use-session"
@@ -58,14 +59,28 @@ export default function EditionsPage() {
     if (!canRead) return
     let active = true
     setLoading(true)
-    Promise.all([
-      fetch("/api/editions", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("editions"))),
-      fetch("/api/competitions", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("competitions"))),
-      fetch("/api/selection/seasons", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("seasons"))),
+
+    void (async () => {
+    const [src0, src1, src2] = await Promise.all([
+      loadSource<Record<string, unknown>>("/api/editions"),
+      loadSource<Record<string, unknown>>("/api/competitions"),
+      loadSource<Record<string, unknown>>("/api/selection/seasons"),
     ])
-      .then(([e, c, s]) => { if (active) { setEditions(e.editions ?? []); setCompetitions(c.competitions ?? []); setSeasons(s.seasons ?? []); setError("") } })
-      .catch((err) => { if (active) setError(err.message) })
-      .finally(() => { if (active) setLoading(false) })
+
+    if (!active) return
+
+    const problems: string[] = []
+    if (src0.ok) setEditions((src0.data as Record<string, unknown>)["editions"] as Parameters<typeof setEditions>[0])
+    else problems.push(explainRefusal("editions", src0.status))
+    if (src1.ok) setCompetitions((src1.data as Record<string, unknown>)["competitions"] as Parameters<typeof setCompetitions>[0])
+    else problems.push(explainRefusal("competitions", src1.status))
+    if (src2.ok) setSeasons((src2.data as Record<string, unknown>)["seasons"] as Parameters<typeof setSeasons>[0])
+    else problems.push(explainRefusal("seasons", src2.status))
+
+    setError(summariseFailures(problems))
+    setLoading(false)
+    })()
+
     return () => { active = false }
   }, [canRead, reloadKey])
 

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { explainRefusal, loadSource, summariseFailures } from "@/lib/load-sources"
 import { Plus, ClipboardList } from "lucide-react"
 import { z } from "zod"
 import { useSession } from "@/hooks/use-session"
@@ -77,13 +78,25 @@ export default function ScorecardsPage() {
     if (!canRead) return
     let active = true
     setLoading(true)
-    Promise.all([
-      fetch("/api/scorecards", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("scorecards"))),
-      fetch("/api/selection/people", { cache: "no-store" }).then((r) => r.ok ? r.json() : Promise.reject(new Error("people"))),
+
+    void (async () => {
+    const [src0, src1] = await Promise.all([
+      loadSource<Record<string, unknown>>("/api/scorecards"),
+      loadSource<Record<string, unknown>>("/api/selection/people"),
     ])
-      .then(([s, p]) => { if (active) { setScorecards(s.scorecards ?? []); setPeople(p.people ?? []); setError("") } })
-      .catch((err) => { if (active) setError(err.message) })
-      .finally(() => { if (active) setLoading(false) })
+
+    if (!active) return
+
+    const problems: string[] = []
+    if (src0.ok) setScorecards((src0.data as Record<string, unknown>)["scorecards"] as Parameters<typeof setScorecards>[0])
+    else problems.push(explainRefusal("scorecards", src0.status))
+    if (src1.ok) setPeople((src1.data as Record<string, unknown>)["people"] as Parameters<typeof setPeople>[0])
+    else problems.push(explainRefusal("people", src1.status))
+
+    setError(summariseFailures(problems))
+    setLoading(false)
+    })()
+
     return () => { active = false }
   }, [canRead, reloadKey])
 
