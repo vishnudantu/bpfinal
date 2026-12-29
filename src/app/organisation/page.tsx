@@ -48,6 +48,9 @@ export default function OrganisationPage() {
   const [reloadKey, setReloadKey] = React.useState(0)
   const [open, setOpen] = React.useState(false)
   const [form, setForm] = React.useState<Form>({ code: "", name: "", kind: "DEPARTMENT" })
+  // Non-null while the dialog is correcting an existing unit rather than creating one. One form,
+  // two modes: a second dialog would duplicate the fields and drift from this one.
+  const [editingId, setEditingId] = React.useState<string | null>(null)
   const [formError, setFormError] = React.useState("")
   const [saving, setSaving] = React.useState(false)
 
@@ -73,16 +76,22 @@ export default function OrganisationPage() {
     if (!parsed.success) { setFormError(parsed.error.issues[0]?.message ?? "Invalid input"); return }
     setSaving(true)
     try {
-      const res = await fetch("/api/org-units", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parsed.data),
-      })
+      const res = editingId
+        ? await fetch("/api/org-units", {
+            method: "PATCH", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...parsed.data, id: editingId }),
+          })
+        : await fetch("/api/org-units", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parsed.data),
+          })
       const body = await res.json().catch(() => null)
-      if (!res.ok) throw new Error(body?.error ?? "Unable to create unit")
+      if (!res.ok) throw new Error(body?.error ?? (editingId ? "This unit could not be saved" : "Unable to create unit"))
       setOpen(false)
+      setEditingId(null)
       setForm({ code: "", name: "", kind: "DEPARTMENT" })
       setReloadKey((k) => k + 1)
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Unable to create unit")
+      setFormError(err instanceof Error ? err.message : (editingId ? "This unit could not be saved" : "Unable to create unit"))
     } finally {
       setSaving(false)
     }
@@ -142,6 +151,7 @@ export default function OrganisationPage() {
                     <TableHead>Kind</TableHead>
                     <TableHead>Parent</TableHead>
                     <TableHead className="text-right">Created</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -152,6 +162,22 @@ export default function OrganisationPage() {
                       <TableCell><Badge variant="purple">{KIND_LABEL[u.kind] ?? u.kind}</Badge></TableCell>
                       <TableCell className="text-muted-foreground">{u.parentId ? (parentMap.get(u.parentId) || "—") : "—"}</TableCell>
                       <TableCell className="text-right text-muted-foreground">{formatDate(u.createdAt)}</TableCell>
+                      <TableCell className="text-right">
+                        {canWrite ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              setEditingId(u.id)
+                              setForm({ code: u.code, name: u.name, kind: u.kind as Form["kind"] })
+                              setFormError("")
+                              setOpen(true)
+                            }}
+                          >
+                            Edit
+                          </Button>
+                        ) : null}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -161,10 +187,10 @@ export default function OrganisationPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setEditingId(null) }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add organisation unit</DialogTitle>
+            <DialogTitle>{editingId ? "Edit organisation unit" : "Add organisation unit"}</DialogTitle>
             <DialogDescription>Create an office, department, district, club, academy, venue, programme or association.</DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="space-y-4">
