@@ -229,7 +229,7 @@ export default function EFilesPage() {
                     <TableHead>Category</TableHead>
                     <TableHead>Priority</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Custodian</TableHead>
+                    <TableHead>Person responsible</TableHead>
                     <TableHead>Due</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -286,7 +286,7 @@ export default function EFilesPage() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label>Custodian (optional)</Label>
+                <Label>Person responsible (optional)</Label>
                 <select value={createForm.custodianId} onChange={(e) => setCreateForm({ ...createForm, custodianId: e.target.value })} className={selectClass}>
                   <option value="">None</option>
                   {users.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
@@ -303,7 +303,7 @@ export default function EFilesPage() {
                 <Input type="date" value={createForm.dueOn} onChange={(e) => setCreateForm({ ...createForm, dueOn: e.target.value })} />
               </div>
               <div className="space-y-2">
-                <Label>Classification</Label>
+                <Label>Who can view this</Label>
                 <select value={createForm.classification} onChange={(e) => setCreateForm({ ...createForm, classification: e.target.value as typeof createForm.classification })} className={selectClass}>
                   {CLASSIFICATIONS.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
@@ -342,11 +342,11 @@ export default function EFilesPage() {
                     <Badge variant={STATUS_VARIANT[selectedEFile.status] ?? "default"}>{selectedEFile.status}</Badge>
                   </div>
                   <div>
-                    <Label className="text-xs text-muted-foreground">Classification</Label>
+                    <Label className="text-xs text-muted-foreground">Who can view this</Label>
                     <p className="font-medium">{selectedEFile.classification}</p>
                   </div>
                   <div>
-                    <Label className="text-xs text-muted-foreground">Custodian</Label>
+                    <Label className="text-xs text-muted-foreground">Person responsible</Label>
                     <p className="font-medium">{selectedEFile.custodian?.fullName ?? "—"}</p>
                   </div>
                   <div>

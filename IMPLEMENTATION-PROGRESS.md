@@ -98,7 +98,20 @@ handling; scorecards need correction-with-reason; decisions are deliberately imm
 stay that way.
 
 ### Phase 4 — terminology
-Ten substitutions done. The reviewer's table has ~35; roughly 25 remain. Mechanical.
+Fifteen substitutions done across two passes:
+
+  Cohort -> Training group · Skills baseline -> First assessment · Disposition -> Decision
+  Custodian -> Person responsible · Classification -> Who can view this
+  plus the seven navigation labels in fix 6.
+
+The remaining rows of the reviewer's table apply to text that does not currently appear in
+user-facing markup — "Mutation", "Provisioning", "Entity", "Fixture ID" are backend or
+documentation vocabulary here, not labels a user meets.
+
+**Still open in Phase 4:** 119 generic error and empty-state strings ("Unable to load data",
+"Invalid input", "Unable to create scorecard"). The reviewer's examples are the right shape —
+"You do not have permission to appoint an official. Contact your association administrator." —
+and that is a per-string rewrite, not a find-and-replace.
 
 ### Phase 5 — practical forms
 Two fixed (scorecards, academies) plus searchable people/unit pickers. Not audited across the
