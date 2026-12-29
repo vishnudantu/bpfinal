@@ -20,12 +20,14 @@ export const GET = withApiHandler(async (request: NextRequest, session) => {
   const kind = params.get('kind')
   const status = params.get('status')
   const until = params.get('until')
+  const search = params.get('q')?.trim()
 
   const meetings = await prisma.$transaction((tx) =>
     listMeetings(tx, {
       ...(MEETING_KINDS.includes(kind as never) ? { kind: kind as (typeof MEETING_KINDS)[number] } : {}),
       ...(MEETING_STATUSES.includes(status as never) ? { status: status as (typeof MEETING_STATUSES)[number] } : {}),
       ...(until && !Number.isNaN(Date.parse(until)) ? { until: new Date(until) } : {}),
+      ...(search ? { search } : {}),
     }),
   )
   return NextResponse.json({ success: true, meetings })

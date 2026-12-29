@@ -75,7 +75,7 @@ export default function OfficialsPage() {
     const safe = async (url: string) => {
       try { const r = await fetch(url, { cache: "no-store" }); return r.ok ? await r.json() : null } catch { return null }
     }
-    Promise.all([safe("/api/officials"), safe("/api/selection/people"), safe("/api/fixtures"), safe("/api/org-units")])
+    Promise.all([safe("/api/officials"), safe("/api/persons"), safe("/api/fixtures"), safe("/api/org-units")])
       .then(([o, p, f, u]) => { if (active) { setOfficials(o?.officials ?? []); setPeople(p?.people ?? []); setFixtures(f?.fixtures ?? []); setUnits(u?.units ?? []); setError(o === null ? "Unable to load officials" : "") } })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -178,6 +178,10 @@ export default function OfficialsPage() {
               <Label>Person</Label>
               <select value={form.personId} onChange={(e) => setForm({ ...form, personId: e.target.value })} className={selectClass}>
                 <option value="">Select a person…</option>
+                {/* Every person, not only players. This list came from the players register, which
+                    after the player/profile split returns just those with a profile — so an umpire
+                    who had never played could not be registered at all. An official is not a
+                    player and must not have to be one to appear here. */}
                 {people.map((p) => <option key={p.id} value={p.id}>{p.fullName}</option>)}
               </select>
             </div>

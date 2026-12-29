@@ -315,6 +315,15 @@ export interface MeetingFilter {
   readonly status?: (typeof MEETING_STATUSES)[number]
   /** Only meetings held on or before this date — the historical view. */
   readonly until?: Date
+  /**
+   * Free text across the title, the minutes and the resolutions.
+   *
+   * Searching the minutes themselves is the point. The reason a sitting is in this system is
+   * that somebody decided something there, and the question ten years later is "when did we agree
+   * this" — not "which meeting was number four". Matching only the title would miss every one of
+   * those.
+   */
+  readonly search?: string
 }
 
 /** Meetings, most recent first, with everything an officer needs to see the subject. */
@@ -323,6 +332,18 @@ export async function listMeetings(tx: GovernanceTx, filter: MeetingFilter = {})
   if (filter.kind) where.kind = filter.kind
   if (filter.status) where.status = filter.status
   if (filter.until) where.heldOn = { lte: filter.until }
+
+  // The resolution search reaches into MeetingDecision, which is not filtered by the same `where`
+  // object, so it is applied as a nested condition rather than a top-level field.
+  if (filter.search) {
+    const term = { contains: filter.search, mode: 'insensitive' as const }
+    where.OR = [
+      { title: term },
+      { reference: term },
+      { minutes: term },
+      { decisions: { some: { resolution: term } } },
+    ]
+  }
 
   return tx.meeting.findMany({
     where,
