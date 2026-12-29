@@ -210,3 +210,54 @@ began, and starting it would have left it half-built.
 The spec asks whether `Match` belongs to ticket operations. It does — `Match` carries
 `requestOpensAt`, `allocationDeadline` and ticket inventory links. Cricket fixtures must not be
 collapsed into it without an intentional relationship.
+
+---
+
+## DECISION — tenancy model (confirmed by the product owner, 2026-12-29)
+
+> "This product will be used by both BCCI and the states. Under states there would be
+> districts and clubs."
+
+The model is therefore:
+
+| Level | What it is | Mechanism |
+|---|---|---|
+| **BCCI** | Its own tenant | Holds national records: national teams, national selections, BCCI office |
+| **A state association** | Its own tenant | Fully isolated by RLS from every other state |
+| **A district** | An `OrgUnit` of kind `DISTRICT` under the state tenant | Tree via `parentId` |
+| **A club** | An `OrgUnit` of kind `CLUB` under the district | Tree via `parentId` |
+
+### Why this is the right shape for the existing code
+
+`OrgUnit` is already a tree — `parentId`, `parent`, `children` — and `DISTRICT` and `CLUB` are
+already in `ORG_UNIT_KINDS`. Districts under clubs needs no schema change at all.
+
+`ORG_UNIT_KINDS` has **no `STATE`**, and does not need one: a state is a tenant, not an org unit.
+Adding `STATE` would be wrong — it would put every state's players behind one `tenantId`, and
+there is no org-unit scoping in the isolation layer, so that would be a real leak rather than a
+hypothetical one.
+
+### The one genuinely open question
+
+**How does BCCI see state data?** Not through the `platform` scope. That scope returns
+`{ action: 'unrestricted' }` — it bypasses tenant filtering entirely — and it was designed for
+the SaaS vendor. Handing it to BCCI would let a national officer read every state's players
+with no audit trail and no way to scope it.
+
+BCCI needs a governed cross-tenant read: authorised, per-state or all-states, logged. That does
+not exist and must be built deliberately. Options include a `NationalDelegation` grant table
+scoped by state and purpose, or per-record publication (a state publishes a player or a
+selection to national level, which BCCI can then see).
+
+**Recommendation: per-record publication.** It matches how cricket actually works — a state
+nominates a player, BCCI sees nominations, not the whole register — and it keeps isolation
+intact by making the exception explicit and auditable rather than broad.
+
+### What this unblocks
+
+District and club management is now clearly in scope and safe to build: districts and clubs
+are org units inside a state tenant, which is exactly what the schema supports.
+
+But it is **read-only today** — `/monitoring` and `/monitoring/clubs` have zero create and zero
+edit, while `POST /api/org-units` exists. The backend can make a district; the UI never offers
+it. That is the first journey to build, and it is now unambiguous.
