@@ -32,6 +32,9 @@ export default function PositionsPage() {
   const [reloadKey, setReloadKey] = React.useState(0)
   const [open, setOpen] = React.useState(false)
   const [form, setForm] = React.useState<Form>({ code: "", name: "", description: "" })
+  // Non-null while correcting an existing position rather than creating one. One form serves both
+  // modes, so the fields cannot drift apart into two dialogs.
+  const [editingId, setEditingId] = React.useState<string | null>(null)
   const [formError, setFormError] = React.useState("")
   const [saving, setSaving] = React.useState(false)
 
@@ -57,16 +60,41 @@ export default function PositionsPage() {
     if (!parsed.success) { setFormError(parsed.error.issues[0]?.message ?? "Invalid input"); return }
     setSaving(true)
     try {
-      const res = await fetch("/api/positions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parsed.data) })
+      const res = editingId
+        ? await fetch("/api/positions", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...parsed.data, id: editingId }) })
+        : await fetch("/api/positions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(parsed.data) })
       const body = await res.json().catch(() => null)
-      if (!res.ok) throw new Error(body?.error ?? "Unable to create position")
+      if (!res.ok) throw new Error(body?.error ?? (editingId ? "This position could not be saved" : "Unable to create position"))
       setOpen(false)
+      setEditingId(null)
       setForm({ code: "", name: "", description: "" })
       setReloadKey((k) => k + 1)
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Unable to create position")
+      setFormError(err instanceof Error ? err.message : (editingId ? "This position could not be saved" : "Unable to create position"))
     } finally {
       setSaving(false)
+    }
+  }
+
+  /**
+   * Retire or restore a position.
+   *
+   * Retiring rather than deleting, because an appointment records which position it was for and
+   * removing it would leave those appointments pointing at nothing.
+   */
+  async function toggleActive(p: { id: string; code: string; name: string; description?: string | null; isActive: boolean }) {
+    setFormError("")
+    try {
+      const res = await fetch("/api/positions", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: p.id, code: p.code, name: p.name, isActive: !p.isActive }),
+      })
+      const body = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(body?.error ?? "This position could not be changed")
+      setReloadKey((k) => k + 1)
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "This position could not be changed")
     }
   }
 
@@ -93,6 +121,7 @@ export default function PositionsPage() {
                     <TableHead>Name</TableHead>
                     <TableHead>Description</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -102,6 +131,21 @@ export default function PositionsPage() {
                       <TableCell className="font-medium">{p.name}</TableCell>
                       <TableCell className="max-w-md truncate text-muted-foreground">{p.description ?? "—"}</TableCell>
                       <TableCell><Badge variant={p.isActive ? "success" : "secondary"}>{p.isActive ? "Active" : "Inactive"}</Badge></TableCell>
+                      <TableCell className="text-right whitespace-nowrap">
+                        {canWrite ? (
+                          <>
+                            <Button size="sm" variant="ghost" onClick={() => {
+                              setEditingId(p.id)
+                              setForm({ code: p.code, name: p.name, description: p.description ?? "" })
+                              setFormError("")
+                              setOpen(true)
+                            }}>Edit</Button>
+                            <Button size="sm" variant="ghost" onClick={() => void toggleActive(p)}>
+                              {p.isActive ? "Retire" : "Restore"}
+                            </Button>
+                          </>
+                        ) : null}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -111,7 +155,7 @@ export default function PositionsPage() {
         </CardContent>
       </Card>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setEditingId(null) }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add position</DialogTitle>

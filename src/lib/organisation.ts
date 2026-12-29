@@ -216,6 +216,50 @@ async function isDescendant(tx: OrgTx, ancestorId: string, candidateId: string):
   return false
 }
 
+/**
+ * Corrects a position.
+ *
+ * A position that cannot be corrected has to be left wrong forever, because retiring one that is
+ * already held by someone would otherwise be the only way to change it. The duplicate check
+ * excludes the position being edited, so re-saving its own code or name is allowed — refusing
+ * that would make a position uneditable for no reason.
+ *
+ * Retiring is deliberate rather than deleting. An appointment records which position it was for,
+ * and removing the position would leave those appointments pointing at nothing.
+ */
+export async function updatePosition(
+  tx: OrgTx,
+  _session: Actor,
+  input: unknown,
+): Promise<Position> {
+  const schema = positionSchema.extend({ id: z.string().trim().min(1), isActive: z.boolean().optional() })
+  const data = schema.parse(input)
+
+  const current = await tx.position.findFirst({ where: { id: data.id }, select: { id: true } })
+  if (!current) throw new OrganisationError(404, 'Position not found')
+
+  const taken = await tx.position.findFirst({
+    where: { OR: [{ code: data.code }, { name: data.name }], id: { not: data.id } },
+    select: { id: true },
+  })
+  if (taken) throw new OrganisationError(409, 'A position with this code or name already exists')
+
+  if (data.orgUnitId && !(await unitExists(tx, data.orgUnitId))) {
+    throw new OrganisationError(404, 'Organisation unit not found')
+  }
+
+  return tx.position.update({
+    where: { id: data.id },
+    data: {
+      code: data.code,
+      name: data.name,
+      description: data.description ?? null,
+      orgUnitId: data.orgUnitId ?? null,
+      ...(data.isActive === undefined ? {} : { isActive: data.isActive }),
+    },
+  })
+}
+
 export async function createPosition(
   tx: OrgTx,
   _session: Actor,
