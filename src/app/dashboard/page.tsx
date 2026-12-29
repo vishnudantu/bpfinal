@@ -46,7 +46,7 @@ async function loadSection<T>(request: Promise<T>): Promise<SectionResult<T>> {
     return { data: await request, error: null }
   } catch (cause: unknown) {
     if (cause instanceof DOMException && cause.name === "AbortError") throw cause
-    return { data: null, error: cause instanceof Error ? cause.message : "Unable to load this section." }
+    return { data: null, error: cause instanceof Error ? cause.message : "This section could not be loaded. The rest of the page is still usable." }
   }
 }
 
@@ -102,7 +102,7 @@ export default function DashboardPage() {
     <MainLayout className="animate-in-staggered">
       <div className="space-y-6">
         <PageHeader title="Operations overview" description="Current requests, match schedules, allocations, and ticket stock." onRefresh={retry} refreshing={loading} />
-        {error ? <ErrorState title="Unable to load the overview" error={error} onRetry={retry} loading={loading} /> : (
+        {error ? <ErrorState title="The overview could not be loaded" error={error} onRetry={retry} loading={loading} /> : (
           <>
             {loading && !data ? <MetricSkeleton count={4} /> : data && (
               <>
@@ -199,7 +199,7 @@ export default function DashboardPage() {
                     </CardHeader>
                     <CardContent className="p-0">
                       {data.inventory.data === null ? (
-                        <ErrorState title="Inventory unavailable" error={data.inventory.error ?? "Unable to load inventory."} onRetry={retry} loading={loading} />
+                        <ErrorState title="Ticket stock unavailable" error={data.inventory.error ?? "Ticket stock could not be loaded. The rest of the page is still usable."} onRetry={retry} loading={loading} />
                       ) : data.inventory.data.inventory.length === 0 ? (
                         <Card className="shadow-none"><EmptyState icon={<Ticket className="h-9 w-9" />} title="No inventory recorded" description="Ticket stock totals will appear here when inventory pools are available." /></Card>
                       ) : (

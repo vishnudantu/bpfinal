@@ -57,7 +57,11 @@ export default function MeetingsPage() {
       setMeetings(listed.meetings)
       setOpenActions(outstanding.actions)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load meetings")
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Meetings could not be loaded. Check your connection and try again, or sign in and back in if this continues.",
+      )
     } finally {
       setLoading(false)
     }

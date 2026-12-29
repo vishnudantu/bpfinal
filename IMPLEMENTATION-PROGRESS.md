@@ -164,3 +164,49 @@ dashboard work has been exercised in a browser.
    `relrowsecurity=true` and `relforcerowsecurity=true`.
 5. Confirm `btp_app_role` has grants on every new table, or `42501 permission denied`.
 6. Do not copy staging or demo data into production.
+---
+
+## Phase 7 — reconnaissance complete, implementation NOT started
+
+`Logo/BEHINDPLAY_CRICKET_IMPORT_CLAUDE_CODE.md` (210 lines) has been read. Findings below so
+the next session does not repeat this inspection.
+
+### What already exists — do not build duplicates
+
+`ImportJob` and `ImportRow` are **already in the schema, already RLS-protected** (both
+`relrowsecurity=true`, `relforcerowsecurity=true` on staging) and already carry a `tenantId`
+with a composite relation. `ImportJob` has `jobNumber`, `importType`, `fileName`, `fileSize`,
+`storagePath`, `status`, and row counters (`totalRows`, `validRows`, `invalidRows`,
+`duplicateRows`, `importedRows`). `ImportRow` has `rowNumber`, `rawData`, `mappedData`,
+`status`, `errors`, `warnings`.
+
+That is a complete upload-and-preview substrate. The spec's instruction to "inspect
+ImportJob and ImportRow before introducing equivalent tables" is satisfied: **extend them.**
+
+`src/app/api/imports/route.ts` exists with a `GET`. Its current permissions cover ticket
+requests, inventory and quotas — the spec is explicit that cricket imports must stay
+**separate** from those. A new permission (e.g. `cricket:import`) is required rather than
+reusing `requests:*`.
+
+### What the spec requires and what it forbids
+
+Implement now: authorised file upload, templates, player identity matching (two players with
+the same name), scorecard approval with a separate reviewer, selector drill-through from a
+runs figure to the innings behind it.
+
+**Explicitly forbidden:** scraping CricHeroes. Their terms prohibit it; an open-source licence
+cannot confer rights to provider data. Live sync and historical backfill need a separate
+documented provider agreement and must not be built speculatively. "Connect CricHeroes" should
+only appear when configured.
+
+### Scope assessment
+
+This is a multi-day feature — migration, templates, parsing, matching, preview UI, approval
+workflow, statistics integration and tests. It was **not started**. The session ended before it
+began, and starting it would have left it half-built.
+
+### One constraint to respect
+
+The spec asks whether `Match` belongs to ticket operations. It does — `Match` carries
+`requestOpensAt`, `allocationDeadline` and ticket inventory links. Cricket fixtures must not be
+collapsed into it without an intentional relationship.

@@ -69,10 +69,14 @@ export default function PeoplePage() {
     try {
       const response = await fetch(`/api/memberships?role=${tab}`, { cache: "no-store" })
       const body = await response.json()
-      if (!response.ok || !body.success) throw new Error(body.error ?? "Could not load memberships")
+      if (!response.ok || !body.success) throw new Error(body.error ?? "Memberships could not be loaded.")
       setMemberships(body.memberships as Membership[])
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load memberships")
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Memberships could not be loaded. Check your connection and try again, or sign in and back in if this continues.",
+      )
     } finally {
       setLoading(false)
     }
