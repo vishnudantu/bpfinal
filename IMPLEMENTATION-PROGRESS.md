@@ -261,3 +261,45 @@ are org units inside a state tenant, which is exactly what the schema supports.
 But it is **read-only today** — `/monitoring` and `/monitoring/clubs` have zero create and zero
 edit, while `POST /api/org-units` exists. The backend can make a district; the UI never offers
 it. That is the first journey to build, and it is now unambiguous.
+
+---
+
+## New requirements (product owner, 2026-12-29) — not started
+
+### 1. Finance is revenue-only today
+
+The Finance & facilities group holds Revenue and Check ticket totals. **There is no expenditure
+anywhere in the product.** A Secretary needs both: money coming in and money going out, and
+critically the *balance* — a budget that only records income cannot say whether anything is
+affordable.
+
+What is needed: expense records against a budget line, with the approval trail that already
+exists for ticket allocations reused rather than rebuilt. Approved expenditure must be
+immutable and correctable only by revision, per the editing rules above.
+
+### 2. Apex minutes need to be uploaded, with OCR
+
+The governance module stores minutes as **typed text** in `Meeting.minutes`. Nothing can be
+attached, so the adopted minutes that actually exist — on paper, or scanned — have nowhere to go.
+
+Required:
+- Attach the minutes document to a sitting (the adopted one, and every previous one)
+- OCR the scan, so a historical minute becomes searchable
+- Keep the typed summary and the original scan as **separate things**. The scan is the record;
+  the transcription is an interpretation of it. Overwriting one with the other would destroy the
+  evidence, which is the opposite of what this module is for.
+
+The schema already anticipates this: `Meeting.uncertainty` exists precisely because "scanned
+historical minutes routinely carry dates and approval statuses that are not certain". OCR output
+should populate that field rather than be presented as fact.
+
+`Document`, `DocumentVersion` and `EFile` already exist and are tenant-isolated — check whether
+they can carry an attachment before adding anything.
+
+### 3. Built but not yet exposed: district and club correction
+
+`updateOrgUnit` and `PATCH /api/org-units` now exist, with three hierarchy guards (no self-parent,
+no descendant-parent, no code taken by a different unit) and audit logging.
+
+**The UI does not use them yet.** `/monitoring` and `/monitoring/clubs` are still read-only, and
+`/organisation` still offers create only. The backend is ready; the screens are not.

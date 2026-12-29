@@ -145,6 +145,77 @@ export async function createOrgUnit(
   })
 }
 
+/**
+ * Updates a district, club or department.
+ *
+ * Every other module in this product can create a record and none can correct one, so a mistyped
+ * district name was permanent. This is the correction path.
+ *
+ * Three guards, each of which exists because skipping it corrupts the hierarchy rather than just
+ * the row:
+ *
+ *  - A code may not be taken by a DIFFERENT unit. Re-saving the same unit's own code is fine, and
+ *    refusing that would make a unit uneditable for no reason.
+ *  - A unit may not become its own parent.
+ *  - A unit may not be parented to one of its own descendants. That is the cycle the create path
+ *    never had to check, because a new unit has no children — reparenting is exactly where the
+ *    guard belongs, and the comment on createOrgUnit says so.
+ */
+export async function updateOrgUnit(
+  tx: OrgTx,
+  _session: Actor,
+  input: unknown,
+): Promise<OrgUnit> {
+  const schema = orgUnitSchema.extend({ id: z.string().trim().min(1) })
+  const data = schema.parse(input)
+
+  const current = await tx.orgUnit.findFirst({ where: { id: data.id }, select: { id: true, code: true } })
+  if (!current) throw new OrganisationError(404, 'Unit not found')
+
+  const taken = await tx.orgUnit.findFirst({
+    where: { code: data.code, id: { not: data.id } },
+    select: { id: true },
+  })
+  if (taken) throw new OrganisationError(409, 'A unit with this code already exists')
+
+  if (data.parentId) {
+    if (data.parentId === data.id) throw new OrganisationError(422, 'A unit cannot be its own parent')
+    if (!(await unitExists(tx, data.parentId))) throw new OrganisationError(404, 'Parent unit not found')
+    if (await isDescendant(tx, data.id, data.parentId)) {
+      throw new OrganisationError(422, 'A unit cannot be placed under one of its own districts or clubs')
+    }
+  }
+
+  return tx.orgUnit.update({
+    where: { id: data.id },
+    data: {
+      code: data.code,
+      name: data.name,
+      kind: data.kind,
+      // A cleared parent is a deliberate reparent to the top level, not a field to be left alone.
+      parentId: data.parentId ?? null,
+    },
+  })
+}
+
+/**
+ * Whether `candidateId` sits below `ancestorId`.
+ *
+ * Walks upwards with a step limit rather than recursing freely: a corrupt or hostile parent chain
+ * would otherwise hang the request instead of being refused.
+ */
+async function isDescendant(tx: OrgTx, ancestorId: string, candidateId: string): Promise<boolean> {
+  const MAX_DEPTH = 32
+  let cursor = candidateId
+  for (let depth = 0; depth < MAX_DEPTH; depth += 1) {
+    const unit = await tx.orgUnit.findFirst({ where: { id: cursor }, select: { parentId: true } })
+    if (!unit?.parentId) return false
+    if (unit.parentId === ancestorId) return true
+    cursor = unit.parentId
+  }
+  return false
+}
+
 export async function createPosition(
   tx: OrgTx,
   _session: Actor,
