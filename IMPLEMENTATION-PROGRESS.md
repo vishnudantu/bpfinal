@@ -1,0 +1,153 @@
+# Implementation progress
+
+Working document. Exists so work survives context compaction and session restarts.
+
+Last updated: 2026-12-29 · HEAD `e3c9f0c` · staging `behindplay-app:visual`
+
+---
+
+## Completed and verified on staging
+
+Nine fixes. Each was found by an external reviewer or by the product owner using the app —
+**not** by the test suite, which passed 1,045 tests throughout every one of them.
+
+| # | Fix | Commit |
+|---|---|---|
+| 1 | Dashboard "Active requesters" showed the same number as "Ticket requests" — one expression, two labels. Now counts distinct requester ids. | `bba6e60` |
+| 2 | Sidebar highlighted two entries at once (`/selection/review` lit both "Selection" and "Squad review"). Only the most specific match now. | `0a884d1` |
+| 3 | Appointments and Role grants died entirely when one fetch was refused. Now degrade per source and name the missing permission. Grants also fetched `/api/admin/users` twice. | `b8eabe3` |
+| 4 | Coach's "Record skills baseline" had two fields and no way to record a measurement. Now takes skill rows. Backend already had a `baseline` Json column — UI-only fix. | `21b370c` |
+| 5 | Scorecard asked for `personId,84,91,NOT_OUT`. Now two tables; players by name; overs as `10.3`; SR and economy calculated. Backend already carried fours/sixes/maidens — UI-only fix. | `1937903` |
+| 6 | Ten technical labels rewritten (Cohort → Training group, Disposition → Decision, seven nav labels). | `7572538` |
+| 7 | Six more pages fixed through one shared loader (`src/lib/load-sources.ts`) instead of six bespoke implementations. | `0149278` |
+| 8 | Basic-auth script reported "removed" while removing nothing — the directive carried a matcher the pattern did not allow for. Now proves the edit happened before claiming it. | `8b40000` |
+| 9 | Navigation restructured: 49 destinations across 6 groups → 12 business areas. Verified two ways: the `href` set and the `permission` gate multiset are both byte-identical to before. | `e3c9f0c` |
+
+Also deployed earlier this session: governance module, activities, people membership, the
+player/profile split, and the design-system pass (brand violet, glass, ambient light, 8-point grid).
+
+---
+
+## PHASE 1 — BLOCKED ON A DECISION. Read this first.
+
+The brief asks for fifteen role-specific home screens: President, Secretary, CEO, Treasurer,
+Director Cricket Operations, GM Game Development, Selectors, Coaches, District administrators,
+Club administrators, Umpires, Players, Stadium managers, Match operations staff, SaaS owner.
+
+**Only ten roles exist in this repository, and eight of them are ticketing operations roles:**
+
+| Role | Permissions | What it is actually for |
+|---|---|---|
+| `SUPER_ADMIN` | 56 | Platform owner (SaaS vendor) |
+| `MATCH_ADMIN` | 45 | The only broadly administrative tenant role |
+| `SENIOR_MANAGEMENT` | 15 | Read-leaning oversight |
+| `AUDITOR` | 13 | Read-only history |
+| `TICKET_ALLOCATION_OFFICER` | 10 | Ticketing |
+| `DISTRIBUTION_OFFICER` | 9 | Ticketing |
+| `QUOTA_CONTROLLER` | 9 | Ticketing |
+| `REQUEST_DESK_OPERATOR` | 8 | Ticketing |
+| `DEPARTMENT_COORDINATOR` | 7 | Ticketing |
+| `APPROVAL_AUTHORITY` | 6 | Approvals only |
+
+There is **no** President, Secretary, Treasurer, Selector, Coach, Umpire, Player, District
+administrator or Stadium manager role. `MATCH_ADMIN` is effectively the whole of association
+administration, and it holds 45 permissions covering every module.
+
+### Why this cannot be worked around
+
+The brief says: *"Map these responsibilities to the actual permission and role architecture in
+the repository. Do not invent permissions or silently grant access."*
+
+Fifteen dashboards cannot be mapped onto ten roles where eight are ticketing-specific. Building
+them would mean either inventing roles and permissions, or shipping identical dashboards under
+different names — which the brief explicitly forbids ("No generic dashboard duplicated across
+roles").
+
+### Two ways forward — this needs a decision
+
+**A. Create the roles.** Add President, Secretary, Treasurer, Selector, Coach, Umpire, Player,
+District admin, Club admin, Stadium manager to the seed, each with a scoped permission set
+derived from the existing ~60 permissions. This is real work with real consequences: permission
+assignment is security-sensitive, and a wrong grant is worse than a missing one.
+
+**B. Build what the existing roles support.** Four genuinely distinct experiences are possible
+today, because the permission sets really do differ:
+
+| Role | Genuinely distinct dashboard |
+|---|---|
+| `SUPER_ADMIN` | Association directory, onboarding, cross-tenant health |
+| `MATCH_ADMIN` | The full association view — decisions, registrations, selections, tickets |
+| `AUDITOR` | Change history and overdue items only, read-only |
+| `SENIOR_MANAGEMENT` | Oversight across districts and finance, no write actions |
+
+Recommendation: **B now, A next.** Four honest dashboards beat fifteen that are decoration, and
+B does not touch the permission model.
+
+---
+
+## Remaining phases, with what is actually known
+
+### Phase 2 — navigation personalisation
+Twelve areas are in place. Missing: favourites, recently visited, global search, breadcrumbs.
+`tabGroup` exists on nav items but the in-page tabs it was designed for were never built.
+
+### Phase 3 — editing coverage
+**Not yet audited.** No matrix exists. This phase is larger than it looks: most modules were
+built create-first, with list and detail reads. Known gaps — published squads need revision
+handling; scorecards need correction-with-reason; decisions are deliberately immutable and must
+stay that way.
+
+### Phase 4 — terminology
+Ten substitutions done. The reviewer's table has ~35; roughly 25 remain. Mechanical.
+
+### Phase 5 — practical forms
+Two fixed (scorecards, academies) plus searchable people/unit pickers. Not audited across the
+product. The `OptionSelect` and `PersonPicker` components exist and can be applied broadly.
+
+### Phase 6 — workflow audit
+Not started. No module inventory exists.
+
+### Phase 7 — cricket data import
+`Logo/BEHINDPLAY_CRICKET_IMPORT_CLAUDE_CODE.md` exists but is **untracked** and has not been
+read. Needs committing and reading before this phase can begin.
+
+### Phase 8 — visual experience
+Design tokens exist (brand violet, glass, ambient, 8-point grid). Not applied consistently —
+the shared components were upgraded, individual pages were not.
+
+### Phase 9 — validation
+Every change so far ran: `tsc` (0 errors), ESLint (0 errors), `jest` (1,045 passing, 43 skipped
+in 4 pre-existing opt-in DB suites), Docker production build, and post-deploy route checks.
+
+**Not yet run:** the opt-in PostgreSQL integration suites, tenant isolation tests, browser E2E,
+responsive viewport tests. HTTP 200 is not sufficient verification and none of this session's
+dashboard work has been exercised in a browser.
+
+---
+
+## Known problems carried forward
+
+1. **The test suite does not render pages.** Every crash this session came from a runtime
+   mismatch the tests could not see. Two pages read `person.playingRoles` after it moved to
+   `playerProfile`; TypeScript passed because each page declared its own interface.
+2. **Local interfaces can lie about API responses.** Any page declaring what an endpoint returns
+   can drift silently. Worth a lint rule or a shared response type.
+3. **Production is far behind.** People, activities, governance, the player/profile split, the
+   design system and all nine fixes are staging-only.
+4. **The migrate image must ship with the app.** There is a schema change in the chain
+   (`20261227020000_maidan_player_profile_split`) that an older migrate image would silently skip,
+   leaving the app querying columns that no longer exist.
+5. **Production has no grants for newer tables.** The `20261227010000_maidan_app_role_grants`
+   migration fixes this, but only if the current migrate image is used.
+
+---
+
+## Production promotion checklist (needs sudo — not done)
+
+1. Rebuild `behindplay-app:<tag>` **and** `behindplay-migrate:<tag>` from current HEAD.
+2. Export both; confirm the migrate image contains 28 migration directories.
+3. `sudo bash ~/finish-deploy.sh` on the VPS.
+4. Verify `prisma migrate deploy` reports 28/28 and that `PlayerProfile` exists with
+   `relrowsecurity=true` and `relforcerowsecurity=true`.
+5. Confirm `btp_app_role` has grants on every new table, or `42501 permission denied`.
+6. Do not copy staging or demo data into production.

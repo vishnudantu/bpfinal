@@ -1,0 +1,50 @@
+﻿Current menu,Recommendation,Proposed location or label,What to change,How to correct a mistake
+Dashboard,Replace,Home,Show the next three jobs for this person. Put ticket stock on the ticket desk.,Personalise shortcuts. Edit the source record behind a number.
+Reports,Split,Reports,"Offer saved answers by role. Start with who is waiting, how long and why.",Change dates and filters. Open underlying records to fix figures.
+Revenue,Move,Tickets / Sales,Separate money received from the value of free tickets.,Correct a payment through a linked refund or adjustment.
+Reconciliation,Move,Tickets / Check totals,Explain each difference in seats and link to the records behind it.,Open the mismatch and correct the source transaction.
+eFiles,Keep,Office / Files,"Show who has each file, what is due and where it came from. Keep the official file number.",Edit draft content. Add a dated correction to a signed note.
+Notifications,Split,My updates,Put delivery failures in administrator settings. Give staff tasks they can act on.,Change alert choices. Retry a failed delivery without altering the sent message.
+Squad review,Combine,Cricket / Review team,"Show selected players, reserves, omissions, reasons and unanswered questions together.",Edit draft questions. Append clarifications after sending.
+Selection,Combine,Cricket / Choose team,"Show pick, reserve or omitted separately from playing role. Link the signed list to the next step.",Edit picks until signed. Issue a revised list with changes and reasons after publication.
+Activities,Combine,Calendar / Camps and tours,"Start with dates, location and people. Ask about expenses only if needed.","Edit dates, participants and costs. Notify affected people after confirmation."
+Players,Combine,People / Players,Find or add a person once. Let their cricket record follow them between clubs.,Edit contacts directly. Verify changes to name or date of birth against proof.
+Registrations,Keep,Players / Register a player,"Search first. Show missing proof, who checks it and when to expect an answer.",Save and resume. Reopen only returned sections and retain prior versions.
+Transfers,Move,Player / Change club,"Show old and new clubs, release date, objections and current owner.",Edit pending requests. Correct completed transfers with effective dates and approvals.
+Registration actions,Remove menu,Player / Registration history,"Offer only valid actions such as Renew, Request clearance or Appeal. Ask different questions for each.",Amend drafts. Record withdrawal or appeal against the original decision.
+Academies & development,Rebuild,Training / My groups,"Use group names, a class list, attendance and progress. Start with today's session.",Correct attendance in bulk. Date all changes to assessments and plans.
+Seasons,Move,Settings / Seasons,Choose dates and age rules once. Show the current season automatically.,Edit dates and rules before opening. Preview affected registrations before later changes.
+Nominations,Combine,Cricket / Recommend a player,"Carry forward club, district and verified age group. Ask why the player is recommended.",Allow edits until review. Return for correction with an explicit reason.
+Scorecards,Rebuild,Match / Enter scores,"Use the playing eleven, innings and score boxes. Keep file import separate.",Edit innings while in draft. Re-sign corrections and recalculate affected statistics.
+Competitions,Keep,Cricket / Tournaments,"Open a tournament to see teams, schedule, results and standings.",Edit tournament details. Lock published rules to a dated version.
+Teams,Move,Tournament / Teams,Select existing clubs or districts. Suggest short names and home grounds.,Edit roster and ground. Recheck eligibility after the squad deadline.
+Fixtures,Combine,Calendar / Matches,"Show both teams, date, ground and duty status. Mark incomplete games as drafts.",Reschedule with clash checks. Record reason and inform both sides and officials.
+Editions,Remove menu,Tournament / Season,Choose the year within a tournament. Preserve earlier years.,Edit entries until fixtures are drawn. Preview changes to existing matches.
+People register,Combine,People / Directory,One searchable record per person with dated responsibilities. Protect private data by role.,Edit shared details once. Keep history of appointments separately.
+Officials & coaches,Split views,People / Coaches and officials,Show expiring certificates and duties. Offer clear accept or decline actions for officials.,"Edit availability, qualifications and dates. Recheck evidence when validity changes."
+Meetings & decisions,Keep,Office / Meetings,"Link each decision to an owner, deadline, evidence and next meeting.",Edit draft minutes. Add an approved correction after adoption. Track action reassignment.
+Monitoring,Rename,Districts / Work due,Separate missing reports from true zeros. Open a district to follow up.,Correct the district return where it originated. Recalculate the summary.
+Structure,Move,Settings / Districts and clubs,"Use a state, district and club list with an Add club button on each district.",Rename a unit. Date changes to its parent to preserve historical results.
+Positions,Combine,Settings / Posts,Maintain the post once and show the current holder and vacancy date.,Edit title and description. Keep previous appointment wording.
+Appointments,Combine,People / Assign a post,"Find eligible people, show term dates and resolve the user-list access error.",Correct term dates with a reason and check for overlapping terms.
+Grants,Remove menu,Settings / Who can do what,"Show allowed tasks, districts and expiry. Keep financial grants separate.",Change or withdraw access with approval. Prevent self-escalation.
+Affiliations,Move,Club / Recognition and renewal,"Show recognised by whom, from when, expiry and missing paperwork.",Edit pending applications. Date renewals and withdrawals.
+Club workspace,Personalise,My club,"Show renewals, corrections and upcoming matches. Use the club's own name.",Let club staff correct returned entries with changes highlighted.
+Pathway,Remove menu,Player / History,Show progress by season and flag decisions that need clarification.,"Open and edit the registration, nomination or team decision behind each stage."
+Matches,Combine,Calendar / Match details,Use the same match for cricket and ticketing. Allow ticket-only events.,Edit match particulars once. Warn about ticket and official impact.
+Venues,Keep,Grounds,"Set up once. Attach stands, gates, seating, readiness and maintenance to a ground.",Change facilities and capacity. Protect seats already issued.
+Requests,Keep,Tickets / Requests,Find an existing contact first. Default to the current match and show remaining entitlement.,Edit drafts and returned requests. Reapprove changes affecting quantity or cost.
+Approvals,Combine,My work / Approve tickets,"Show the request, previous decisions, available seats and what approval will do.",Edit before confirming. Reopen a decision through an authorised review.
+Approval Workflows,Move,Settings / Who approves tickets,Show the order with names and substitutes. Warn before opening requests without approvers.,Change future steps. Preserve the route already used for existing requests.
+Allocations,Move,Tickets / Assign seats,Show what remains to assign and why an approved request is waiting.,Move or release seats with a reason and update available totals.
+Distribution,Move,Tickets / Hand over tickets,"Show recipient, collection method and receipt. Keep a handover history.",Correct recipient before handover. Void and reissue after handover.
+Gate Scan,Keep,Gate / Scan ticket,Choose today's match and gate by name. Offer scan and permission-controlled manual lookup.,Allow a supervisor to record a mistaken scan with a reason.
+Inventory,Rename,Tickets / Seats available,"Break seats down by stand, held, assigned, issued and available with clear counting rules.",Change unsold stock. Record adjustments against the original count.
+Quotas,Move,Tickets / Group limits,"Show each group's allowance, used and remaining tickets for one match.",Change limits after checking existing commitments. Keep the earlier allowance.
+Quota Templates,Remove menu,Settings / Reuse ticket limits,Copy a previous match with a preview of changes.,Edit the template for future use. Existing matches keep their saved limits.
+Requesters,Move,Tickets / Contacts,Search by name or phone and show previous requests. Keep outside guests distinct from players.,Edit contacts and merge duplicates after previewing ticket history.
+Organisation settings,Combine,Settings / Association,Use tick boxes for age groups. Put season and time zone defaults in one place.,Edit defaults with an impact preview and restore option.
+System Settings,Restrict,Settings / Security,Give one owner to each setting. Show tested service status and last check.,Allow authorised security edits with a change log and plain-language consequences.
+Integrations,Restrict,Platform / Connected services,Hide platform-only controls from club and match staff. Show whom to contact.,Allow platform owners to change credentials without displaying stored secrets.
+Import / Export,Move,Relevant list / Upload spreadsheet,Start with players and clubs. Preview duplicates and let users correct only failed rows.,Correct failed rows and retry without duplicating successes.
+Audit Logs,Restrict,Settings / Change history,Show names and plain-language changes. Keep technical identifiers in details.,Keep audit events read-only. Link to the correction and the original record.
